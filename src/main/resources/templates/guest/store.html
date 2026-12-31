@@ -16,6 +16,11 @@
         <button type="button" class="btn btn-outline-dark" th:if="${currentUser != null}" th:classappend="${following} ? 'active'" th:data-toggle-url="@{/api/user/follows/{id}(id=${store.id})}"><i class="bi bi-bell"></i> Theo dõi</button>
     </div>
 </div>
+<div th:unless="${store.featuredImageUrls.isEmpty()}" class="row row-cols-2 row-cols-md-3 g-3 mb-4">
+    <div class="col" th:each="image : ${store.featuredImageUrls}">
+        <img class="img-fluid rounded" loading="lazy" th:src="@{${image}}" alt="Ảnh nổi bật của cửa hàng">
+    </div>
+</div>
 <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3"><th:block th:each="p : ${result.content}"><div th:replace="~{fragments/common :: card(${p})}"></div></th:block></div>
 <nav th:replace="~{fragments/common :: pager(${result}, ${'/stores/' + store.id})}"></nav>
 </div>

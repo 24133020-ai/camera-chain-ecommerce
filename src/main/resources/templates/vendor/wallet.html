@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/dashboard-layout}">
+<head><title>Ví cửa hàng - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+    <div th:replace="~{vendor/fragments :: navigation}"></div>
+    <h1 class="h3 mb-3">Ví cửa hàng</h1>
+    <div class="card card-body mb-3"><span>Số dư khả dụng</span><strong class="fs-4" th:text="${shop.wallet} + ' ₫'"></strong></div>
+    <form method="post" class="card card-body mb-3" th:action="@{/vendor/wallet/withdraw(storeId=${shop.id})}">
+        <h2 class="h5">Yêu cầu rút tiền</h2>
+        <div class="row g-3">
+            <label class="col-md-4">Số tiền<input type="number" min="1" name="amount" class="form-control" required></label>
+            <label class="col-md-8">Ngân hàng, số tài khoản và chủ tài khoản<input name="bankDetails" class="form-control" maxlength="250" required></label>
+        </div>
+        <div class="mt-3"><button class="btn btn-accent">Gửi yêu cầu</button></div>
+    </form>
+    <div class="table-responsive"><table class="table"><thead><tr><th>Thời gian</th><th>Loại</th><th>Số tiền</th><th>Trạng thái</th></tr></thead>
+        <tbody><tr th:each="entry : ${transactions}">
+            <td th:text="${#temporals.format(entry.createdAt, 'dd/MM/yyyy HH:mm')}"></td><td th:text="${entry.type}"></td>
+            <td th:text="${entry.amount} + ' ₫'"></td><td th:text="${entry.status}"></td>
+        </tr></tbody></table></div>
+    <nav class="d-flex gap-2" aria-label="Trang giao dịch">
+        <a class="btn btn-sm btn-outline-secondary" th:if="${transactions.hasPrevious()}" th:href="@{/vendor/wallet(storeId=${shop.id},page=${transactions.number - 1})}">Trước</a>
+        <a class="btn btn-sm btn-outline-secondary" th:if="${transactions.hasNext()}" th:href="@{/vendor/wallet(storeId=${shop.id},page=${transactions.number + 1})}">Tiếp</a>
+    </nav>
+</div>
+</body>
+</html>

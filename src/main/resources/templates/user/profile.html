@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main-layout}">
+<head><title>Hồ sơ - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+<div class="row g-3">
+    <aside class="col-md-3"><div th:replace="~{fragments/common :: account}"></div></aside>
+    <div class="col-md-9">
+<h1 class="h4">Hồ sơ của tôi</h1>
+<p class="text-muted" th:text="${currentUser.email}"></p>
+<img class="w-100 store-cover rounded" th:src="@{${currentUser.coverOrDefault}}" alt="Ảnh bìa">
+<img class="avatar-lg my-2" th:src="@{${currentUser.avatarOrDefault}}" alt="Ảnh đại diện">
+<a class="ms-2" th:href="@{/users/{id}(id=${currentUser.id})}">Xem trang công khai</a>
+<form th:action="@{/user/profile}" th:object="${profileForm}" method="post" enctype="multipart/form-data" novalidate>
+    <label class="form-label">Họ tên</label>
+    <input class="form-control mb-1" type="text" th:field="*{fullName}" th:errorclass="is-invalid">
+    <div class="invalid-feedback d-block mb-2" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></div>
+    <label class="form-label">Số điện thoại</label>
+    <input class="form-control mb-1" type="tel" th:field="*{phone}" th:errorclass="is-invalid">
+    <div class="invalid-feedback d-block mb-2" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></div>
+    <label class="form-label">Giới thiệu</label>
+    <textarea class="form-control mb-2" th:field="*{bio}" maxlength="500"></textarea>
+    <label class="form-label">Ảnh đại diện (tối đa 5MB)</label>
+    <input class="form-control mb-2" type="file" name="avatar" accept="image/*">
+    <label class="form-label">Ảnh bìa (tối đa 5MB)</label>
+    <input class="form-control mb-3" type="file" name="cover" accept="image/*">
+    <button class="btn btn-accent">Lưu thay đổi</button>
+</form>
+    </div>
+</div>
+</div>
+</body>
+</html>

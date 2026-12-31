@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main-layout}">
+<head><title>Chi tiết sản phẩm - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+<div class="row g-4">
+    <div class="col-md-6">
+        <div id="gallery" class="carousel carousel-dark slide card">
+            <div class="carousel-inner">
+                <div class="carousel-item" th:each="img, st : ${product.images}" th:classappend="${st.first} ? 'active'">
+                    <img class="d-block w-100 detail-img" th:src="@{${img.url}}" th:alt="${product.name}">
+                </div>
+                <div class="carousel-item active" th:if="${product.images.isEmpty()}">
+                    <img class="d-block w-100 detail-img" th:src="@{${product.mainImage}}" th:alt="${product.name}">
+                </div>
+            </div>
+            <th:block th:if="${product.images.size() > 1}">
+                <button class="carousel-control-prev" type="button" data-bs-target="#gallery" data-bs-slide="prev"><span class="carousel-control-prev-icon"></span></button>
+                <button class="carousel-control-next" type="button" data-bs-target="#gallery" data-bs-slide="next"><span class="carousel-control-next-icon"></span></button>
+            </th:block>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <h1 class="h3" th:text="${product.name}"></h1>
+        <div class="mb-2"><i class="bi bi-star-fill text-warning"></i>
+            <span th:text="${#numbers.formatDecimal(product.ratingAvg,1,1)} + ' (' + ${product.ratingCount} + ' đánh giá) · Đã bán ' + ${product.soldCount} + ' · ' + ${product.favoriteCount} + ' lượt thích'"></span>
+        </div>
+        <div class="price fs-3" th:text="${#numbers.formatDecimal(product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫'"></div>
+        <div class="text-muted text-decoration-line-through" th:if="${product.salePrice != null}" th:text="${#numbers.formatDecimal(product.price,1,'POINT',0,'COMMA')} + ' ₫'"></div>
+        <p th:text="'Còn lại: ' + ${product.stock}"></p>
+        <div class="mb-3" th:if="${!product.styleValues.isEmpty()}">
+            <span class="me-1">Phiên bản:</span>
+            <th:block th:each="v : ${product.styleValues}"><span class="badge text-bg-light border me-1" th:if="${!v.deleted}" th:text="${v.style.name} + ': ' + ${v.valueName}"></span></th:block>
+        </div>
+        <button type="button" class="btn btn-outline-danger" th:if="${currentUser != null}" th:classappend="${favorite} ? 'active'" th:data-toggle-url="@{/api/user/favorites/{id}(id=${product.id})}"><i class="bi bi-heart"></i> Yêu thích</button>
+        <a class="btn btn-outline-danger" th:if="${currentUser == null}" th:href="@{/login(next='/products/' + ${product.id})}">Đăng nhập để thích</a>
+        <!-- TV2: nút "Thêm vào giỏ" và "Thử lắp trong Gear Builder" đặt tại đây (product.id) -->
+        <div class="card mt-4"><div class="card-body d-flex align-items-center gap-3">
+            <img class="avatar-md" th:src="@{${product.store.avatarOrDefault}}" alt="">
+            <div class="flex-grow-1">
+                <a class="fw-semibold" th:href="@{/stores/{id}(id=${product.store.id})}" th:text="${product.store.name}"></a>
+                <div class="small text-muted" th:text="${#numbers.formatDecimal(product.store.ratingAvg,1,1)} + ' sao'"></div>
+            </div>
+            <a class="btn btn-sm btn-outline-dark" th:href="@{/stores/{id}(id=${product.store.id})}">Xem shop</a>
+            <!-- TV3: nút "Chat ngay" (product.store.id) -->
+        </div></div>
+    </div>
+</div>
+<div class="row g-4 mt-1">
+    <div class="col-lg-5" th:if="${product.spec != null}" th:with="s=${product.spec}">
+        <h2 class="h5">Thông số kỹ thuật</h2>
+        <table class="table table-sm table-striped">
+            <tr><th>Loại</th><td th:text="${s.componentType}"></td></tr>
+            <tr th:if="${s.brand != null}"><th>Thương hiệu</th><td th:text="${s.brand}"></td></tr>
+            <tr th:if="${s.lensMount != null}"><th>Ngàm ống kính</th><td th:text="${s.lensMount}"></td></tr>
+            <tr th:if="${s.targetMount != null}"><th>Ngàm trên thân máy</th><td th:text="${s.targetMount}"></td></tr>
+            <tr th:if="${s.sensorFormat != null}"><th>Cảm biến</th><td th:text="${s.sensorFormat}"></td></tr>
+            <tr th:if="${s.focalLength != null}"><th>Tiêu cự</th><td th:text="${s.focalLength}"></td></tr>
+            <tr th:if="${s.maxAperture != null}"><th>Khẩu độ lớn nhất</th><td th:text="${s.maxAperture}"></td></tr>
+            <tr th:if="${s.filterThreadMm != null}"><th>Đường kính filter</th><td th:text="${s.filterThreadMm} + ' mm'"></td></tr>
+            <tr th:if="${s.hotShoeType != null}"><th>Chân đèn</th><td th:text="${s.hotShoeType}"></td></tr>
+            <tr th:if="${s.batteryCode != null}"><th>Pin</th><td th:text="${s.batteryCode}"></td></tr>
+            <tr th:if="${s.cardSlotType != null}"><th>Thẻ nhớ</th><td th:text="${s.cardSlotType}"></td></tr>
+            <tr th:if="${s.weightGram != null}"><th>Trọng lượng</th><td th:text="${s.weightGram} + ' g'"></td></tr>
+            </table>
+    </div>
+    <div class="col-lg">
+        <h2 class="h5">Mô tả</h2>
+        <p class="pre-line" th:text="${product.description}"></p>
+    </div>
+</div>
+<section class="mt-4" id="reviews">
+    <h2 class="h5">Đánh giá sản phẩm</h2>
+    <form class="card card-body mb-3" th:if="${reviewableItem != null}" th:action="@{/user/reviews}" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="orderItemId" th:value="${reviewableItem}">
+        <label class="form-label">Số sao</label>
+        <select class="form-select mb-2 w-auto" name="rating"><option th:each="r : ${#numbers.sequence(5,1,-1)}" th:value="${r}" th:text="${r} + ' sao'"></option></select>
+        <label class="form-label">Nội dung (tối thiểu 50 ký tự)</label>
+        <textarea class="form-control" name="content" rows="4" required minlength="50" maxlength="2000" data-count="reviewCount"></textarea>
+        <div class="form-text mb-2"><span id="reviewCount">0</span>/50 ký tự tối thiểu</div>
+        <label class="form-label">Ảnh/video (tối đa 5 file; ảnh 5MB, video 20MB)</label>
+        <input class="form-control mb-2" type="file" name="files" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" data-max-files="5">
+        <button class="btn btn-accent align-self-start">Gửi đánh giá</button>
+    </form>
+    <p class="text-muted" th:if="${currentUser != null and reviewableItem == null}">Chỉ người đã mua và nhận hàng mới đánh giá được (mỗi lần mua một lần).</p>
+    <p class="text-muted" th:if="${reviews.isEmpty()}">Chưa có đánh giá.</p>
+    <article class="border-bottom py-3" th:each="r : ${reviews.content}">
+        <div class="d-flex align-items-center gap-2">
+            <img class="avatar-sm" th:src="@{${r.user.avatarOrDefault}}" alt="">
+            <a th:href="@{/users/{id}(id=${r.user.id})}" th:text="${r.user.fullName}"></a>
+            <span class="text-warning"><i th:each="i : ${#numbers.sequence(1,5)}" th:class="${i <= r.rating} ? 'bi bi-star-fill' : 'bi bi-star'"></i></span>
+            <small class="text-muted" th:text="${#temporals.format(r.createdAt,'dd/MM/yyyy')}"></small>
+        </div>
+        <p class="mb-2 mt-1 pre-line" th:text="${r.content}"></p>
+        <div class="d-flex flex-wrap gap-2">
+            <th:block th:each="m : ${r.media}">
+                <a th:if="${m.mediaType.name() == 'IMAGE'}" th:href="@{${m.url}}" target="_blank" rel="noopener"><img class="review-media" th:src="@{${m.url}}" alt="Ảnh đánh giá"></a>
+                <video class="review-media" th:if="${m.mediaType.name() == 'VIDEO'}" th:src="@{${m.url}}" controls></video>
+            </th:block>
+        </div>
+    </article>
+    <ul class="pagination mt-3 flex-wrap" th:if="${reviews.totalPages > 1}">
+        <li class="page-item" th:each="i : ${#numbers.sequence(0, reviews.totalPages - 1)}" th:classappend="${i == reviews.number} ? 'active'">
+            <a class="page-link" th:href="@{/products/{id}(id=${product.id},reviewPage=${i})}" th:text="${i + 1}"></a>
+        </li>
+    </ul>
+</section>
+</div>
+</body>
+</html>

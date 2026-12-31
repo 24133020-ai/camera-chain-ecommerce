@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main-layout}">
+<head><title>Bộ sưu tập - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+<div class="row g-3">
+    <aside class="col-md-3"><div th:replace="~{fragments/common :: account}"></div></aside>
+    <div class="col-md-9">
+<h1 class="h4" th:text="${title}"></h1>
+<p class="text-muted" th:if="${result.isEmpty()}">Chưa có sản phẩm.</p>
+<div class="row row-cols-2 row-cols-lg-3 g-3"><th:block th:each="p : ${result.content}"><div th:replace="~{fragments/common :: card(${p})}"></div></th:block></div>
+<nav th:replace="~{fragments/common :: pager(${result}, ${path})}"></nav>
+<th:block th:if="${followedStores != null}">
+    <h2 class="h5 mt-4">Cửa hàng đang theo dõi</h2>
+    <p class="text-muted" th:if="${followedStores.isEmpty()}">Chưa theo dõi cửa hàng nào.</p>
+    <div class="list-group"><a class="list-group-item list-group-item-action" th:each="s : ${followedStores}" th:href="@{/stores/{id}(id=${s.id})}" th:text="${s.name}"></a></div>
+</th:block>
+    </div>
+</div>
+</div>
+</body>
+</html>

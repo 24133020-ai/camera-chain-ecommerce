@@ -1,0 +1,30 @@
+/* Theme dùng chung - bảng màu ngành máy ảnh */
+:root { --obsidian: #121417; --accent: #e85d04; }
+body { background: #f8f9fa; }
+.bg-obsidian { background: var(--obsidian) !important; }
+.accent { color: var(--accent) !important; }
+.btn-accent { --bs-btn-bg: var(--accent); --bs-btn-border-color: var(--accent); --bs-btn-color: #fff;
+  --bs-btn-hover-bg: #c94f00; --bs-btn-hover-border-color: #c94f00; --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: #c94f00; --bs-btn-active-color: #fff; }
+.nav-pills { --bs-nav-pills-link-active-bg: var(--obsidian); }
+.pagination { --bs-pagination-active-bg: var(--obsidian); --bs-pagination-active-border-color: var(--obsidian); --bs-pagination-color: var(--obsidian); }
+.mega-menu .nav-link { color: var(--obsidian); padding-block: .4rem; }
+.mega-menu .nav-link:hover { color: var(--accent); }
+.hero { background: linear-gradient(120deg, var(--obsidian) 55%, #3a2517); }
+.product-card { transition: transform .15s, box-shadow .15s; }
+.product-card:hover { transform: translateY(-3px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.12); }
+.product-card img { aspect-ratio: 4 / 3; object-fit: contain; background: #fff; }
+.price { color: var(--accent); font-weight: 700; }
+.detail-img { aspect-ratio: 4 / 3; object-fit: contain; }
+.avatar-sm, .avatar-md, .avatar-lg { border-radius: 50%; object-fit: cover; }
+.avatar-sm { width: 28px; height: 28px; }
+.avatar-md { width: 52px; height: 52px; }
+.avatar-lg { width: 96px; height: 96px; }
+.store-cover { height: 140px; object-fit: cover; }
+.store-cover-lg { height: 220px; object-fit: cover; }
+.review-media { width: 120px; height: 90px; object-fit: cover; border-radius: .5rem; }
+.narrow { max-width: 440px; }
+.narrow-lg { max-width: 640px; }
+.pre-line { white-space: pre-line; }
+.min-w-0 { min-width: 0; }
+@media (min-width: 992px) { .dashboard-sidebar { width: 230px; min-height: calc(100vh - 56px); } }

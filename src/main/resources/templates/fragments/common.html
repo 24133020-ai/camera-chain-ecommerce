@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
+<body>
+<!-- Thẻ sản phẩm dùng chung: th:replace="~{fragments/common :: card(${p})}" -->
+<div class="col" th:fragment="card(p)">
+    <a class="card product-card h-100 text-decoration-none text-reset" th:href="@{/products/{id}(id=${p.id})}">
+        <img class="card-img-top" th:src="@{${p.mainImage}}" th:alt="${p.name}" loading="lazy">
+        <div class="card-body">
+            <div class="small text-muted" th:text="${p.store.name}"></div>
+            <h3 class="h6 card-title" th:text="${p.name}"></h3>
+            <div class="price" th:text="${#numbers.formatDecimal(p.currentPrice,1,'POINT',0,'COMMA')} + ' ₫'"></div>
+            <div class="small text-muted text-decoration-line-through" th:if="${p.salePrice != null}" th:text="${#numbers.formatDecimal(p.price,1,'POINT',0,'COMMA')} + ' ₫'"></div>
+            <div class="small"><i class="bi bi-star-fill text-warning"></i>
+                <span th:text="${#numbers.formatDecimal(p.ratingAvg,1,1)} + ' (' + ${p.ratingCount} + ') · Đã bán ' + ${p.soldCount}"></span>
+            </div>
+        </div>
+    </a>
+</div>
+<nav th:fragment="pager(result, path)" th:if="${result.totalPages > 1}" class="mt-3">
+    <ul class="pagination justify-content-center flex-wrap">
+        <li class="page-item" th:each="i : ${#numbers.sequence(0, result.totalPages - 1)}" th:classappend="${i == result.number} ? 'active'">
+            <a class="page-link" th:href="@{${path}(page=${i})}" th:text="${i + 1}"></a>
+        </li>
+    </ul>
+</nav>
+<div th:fragment="account" class="list-group mb-3">
+    <a class="list-group-item list-group-item-action" th:href="@{/user/profile}">Hồ sơ</a>
+    <a class="list-group-item list-group-item-action" th:href="@{/user/addresses}">Sổ địa chỉ</a>
+    <a class="list-group-item list-group-item-action" th:href="@{/user/favorites}">Yêu thích &amp; theo dõi</a>
+    <a class="list-group-item list-group-item-action" th:href="@{/user/viewed}">Sản phẩm đã xem</a>
+    <a class="list-group-item list-group-item-action" th:href="@{/user/password}">Đổi mật khẩu</a>
+    <!-- TV2: thêm Lịch sử mua hàng -->
+</div>
+</body>
+</html>

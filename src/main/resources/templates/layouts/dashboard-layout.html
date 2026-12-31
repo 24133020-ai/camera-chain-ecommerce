@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <meta name="ctx" th:content="@{/}">
+    <title>Camera Chain - Quản lý</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap-icons/1.11.3/font/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/theme.css}">
+</head>
+<!-- Khung cho TV3, TV4: layout:decorate="~{layouts/dashboard-layout}" + layout:fragment="content" -->
+<body>
+<header class="navbar navbar-dark bg-obsidian sticky-top px-3">
+    <button class="navbar-toggler d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-label="Mở menu"><span class="navbar-toggler-icon"></span></button>
+    <a class="navbar-brand fw-bold" th:href="@{/}"><i class="bi bi-camera accent"></i> Camera Chain</a>
+    <form class="ms-auto" th:action="@{/logout}" method="post"><button class="btn btn-sm btn-outline-light">Đăng xuất</button></form>
+</header>
+<div class="d-flex">
+    <aside class="offcanvas-lg offcanvas-start dashboard-sidebar bg-white border-end" id="sidebar" tabindex="-1">
+        <nav class="nav flex-column p-3" th:if="${currentUser != null}" th:with="role=${currentUser.roleName}">
+            <th:block th:if="${role == 'VENDOR'}"><a class="nav-link" th:href="@{/vendor}">Tổng quan</a><a class="nav-link" th:href="@{/vendor/products}">Sản phẩm</a><a class="nav-link" th:href="@{/vendor/orders}">Đơn hàng</a></th:block>
+            <th:block th:if="${role == 'MANAGER'}"><a class="nav-link" th:href="@{/manager}">Vận hành</a></th:block>
+            <th:block th:if="${role == 'ADMIN'}"><a class="nav-link" th:href="@{/admin}">Quản trị</a></th:block>
+            <th:block th:if="${role == 'SHIPPER'}"><a class="nav-link" th:href="@{/shipper}">Đơn giao</a></th:block>
+        </nav>
+    </aside>
+    <main class="flex-grow-1 p-3 p-lg-4 min-w-0">
+    <div class="alert alert-success" th:if="${success}" th:text="${success}"></div>
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+    <div layout:fragment="content"></div>
+    </main>
+</div>
+<script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

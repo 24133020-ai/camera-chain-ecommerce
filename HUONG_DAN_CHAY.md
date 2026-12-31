@@ -42,11 +42,16 @@ Tắt cách 1 trước (cùng cổng 8080). Sửa đường dẫn Tomcat cho đ�
 
 Vào http://localhost:8080/camera-chain/ (nhớ có `/camera-chain/`). Đổi code hoặc secret.properties thì build và copy lại.
 
-## 6. Tài khoản mẫu (mật khẩu chung: Camera@123)
-| Email | Vai trò |
-|---|---|
-| user@camera.test | User, có 2 đơn đã giao CHƯA đánh giá (Sony A7 IV, thẻ SanDisk) |
-| user2@camera.test | User đã đánh giá |
-| vendor1@camera.test, vendor2@, vendor3@ | Vendor |
-| admin@camera.test / manager@camera.test / shipper@camera.test | Admin / Manager / Shipper |
+## 6. Tài khoản mẫu (mật khẩu chung: `Camera@123`)
+
+**Link đăng nhập:** http://localhost:8080/login
+
+| Vai trò | Email đăng nhập | Link trang quản lý / test |
+|---|---|---|
+| **Admin** | `admin@camera.test` | http://localhost:8080/admin |
+| **Manager** | `manager@camera.test` | http://localhost:8080/manager |
+| **Shipper** | `shipper@camera.test` | http://localhost:8080/shipper |
+| **Vendor 1, 2, 3** | `vendor1@camera.test`, `vendor2@camera.test`, `vendor3@camera.test` | http://localhost:8080/vendor |
+| **User 1** | `user@camera.test` | http://localhost:8080/ (có 2 đơn đã giao chưa đánh giá) |
+| **User 2** | `user2@camera.test` | http://localhost:8080/ (đã đánh giá) |
 

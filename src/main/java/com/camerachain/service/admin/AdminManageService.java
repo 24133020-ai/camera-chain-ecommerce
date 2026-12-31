@@ -2,11 +2,12 @@ package com.camerachain.service.admin;
 
 import com.camerachain.entity.*;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
 public interface AdminManageService {
-    Map<String, Object> getDashboardStats(String period);
+    Map<String, Object> getDashboardStats(String period, LocalDate fromDate, LocalDate toDate);
 
     List<User> listUsers(String keyword);
     void toggleUserActive(Long userId);

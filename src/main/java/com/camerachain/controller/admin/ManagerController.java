@@ -21,7 +21,7 @@ public class ManagerController {
     @GetMapping
     public String panel(@RequestParam(required = false) OrderStatus orderStatus,
                         @RequestParam(required = false) Long storeId, Model model) {
-        model.addAttribute("stats", adminService.getDashboardStats("month"));
+        model.addAttribute("stats", adminService.getDashboardStats("month", null, null));
         var orders = adminService.listOrdersForManager(orderStatus);
         if (storeId != null) {
             orders = orders.stream().filter(o -> o.getStore() != null && o.getStore().getId().equals(storeId)).toList();

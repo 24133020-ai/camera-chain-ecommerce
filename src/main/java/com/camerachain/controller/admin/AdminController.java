@@ -7,6 +7,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Controller
 @RequestMapping("/admin")
@@ -19,8 +20,10 @@ public class AdminController {
     }
 
     @GetMapping
-    public String dashboard(@RequestParam(defaultValue = "month") String period, Model model) {
-        model.addAttribute("stats", adminService.getDashboardStats(period));
+    public String dashboard(@RequestParam(defaultValue = "month") String period,
+                            @RequestParam(required = false) LocalDate fromDate,
+                            @RequestParam(required = false) LocalDate toDate, Model model) {
+        model.addAttribute("stats", adminService.getDashboardStats(period, fromDate, toDate));
         model.addAttribute("transactions", adminService.listTransactions());
         return "admin/admin-dashboard";
     }

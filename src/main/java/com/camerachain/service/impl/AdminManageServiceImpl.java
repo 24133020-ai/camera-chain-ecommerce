@@ -8,6 +8,7 @@ import com.camerachain.service.admin.AdminManageService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -44,17 +45,19 @@ public class AdminManageServiceImpl implements AdminManageService {
 
     @Override
     @Transactional(readOnly = true)
-    public Map<String, Object> getDashboardStats(String period) {
+    public Map<String, Object> getDashboardStats(String period, LocalDate fromDate, LocalDate toDate) {
         Map<String, Object> stats = new LinkedHashMap<>();
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime since = switch (period == null ? "month" : period) {
+        LocalDateTime since = fromDate != null ? fromDate.atStartOfDay() : switch (period == null ? "month" : period) {
             case "day" -> now.minusDays(1);
             case "year" -> now.minusYears(1);
             default -> now.minusMonths(1);
         };
+        LocalDateTime until = toDate != null ? toDate.atTime(23, 59, 59) : now.plusDays(1);
+
         List<Order> allOrders = orderRepo.findAll();
         List<Order> filteredOrders = allOrders.stream()
-                .filter(o -> o.getCreatedAt() == null || !o.getCreatedAt().isBefore(since))
+                .filter(o -> o.getCreatedAt() == null || (!o.getCreatedAt().isBefore(since) && !o.getCreatedAt().isAfter(until)))
                 .toList();
         BigDecimal totalRevenue = filteredOrders.stream()
                 .filter(o -> o.getStatus() == OrderStatus.DELIVERED && o.getTotal() != null)
@@ -70,6 +73,8 @@ public class AdminManageServiceImpl implements AdminManageService {
         long newStores = storeRepo.findAll().stream().filter(s -> s.getCreatedAt() != null && !s.getCreatedAt().isBefore(since)).count();
 
         stats.put("period", period == null ? "month" : period);
+        stats.put("fromDate", fromDate);
+        stats.put("toDate", toDate);
         stats.put("totalUsers", userRepo.count());
         stats.put("newUsers", newUsers);
         stats.put("totalStores", storeRepo.count());

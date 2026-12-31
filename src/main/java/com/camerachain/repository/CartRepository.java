@@ -7,4 +7,5 @@ import org.springframework.data.repository.query.Param;
 import java.util.*;
 
 public interface CartRepository extends JpaRepository<Cart, Long> {
+    Optional<Cart> findByUserId(Long userId);
 }

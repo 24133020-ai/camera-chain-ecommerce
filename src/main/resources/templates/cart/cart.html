@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main-layout}">
+<head><title>Giỏ hàng - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="h3 mb-0"><i class="bi bi-cart3 accent"></i> Giỏ hàng của bạn</h1>
+        <a class="btn btn-outline-dark btn-sm" th:href="@{/products}"><i class="bi bi-arrow-left"></i> Tiếp tục mua sắm</a>
+    </div>
+
+    <div class="card card-body text-center py-5" th:if="${groups.isEmpty()}">
+        <i class="bi bi-cart-x display-4 text-muted mb-2"></i>
+        <p class="text-muted mb-3">Giỏ hàng của bạn hiện đang trống.</p>
+        <div><a class="btn btn-accent" th:href="@{/products}">Khám phá sản phẩm</a></div>
+    </div>
+
+    <div class="row g-4" th:unless="${groups.isEmpty()}">
+        <div class="col-lg-8">
+            <div class="card mb-3" th:each="g : ${groups}">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <div class="fw-semibold">
+                        <i class="bi bi-shop accent"></i>
+                        <a class="text-decoration-none text-dark" th:href="@{/stores/{id}(id=${g.store.id})}" th:text="${g.store.name}"></a>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <form th:action="@{/cart/toggle-store}" method="post" class="d-inline">
+                            <input type="hidden" name="storeId" th:value="${g.store.id}">
+                            <input type="hidden" name="selected" value="true">
+                            <button class="btn btn-link btn-sm p-0 text-decoration-none">Chọn cả shop</button>
+                        </form>
+                        <span class="text-muted">|</span>
+                        <form th:action="@{/cart/toggle-store}" method="post" class="d-inline">
+                            <input type="hidden" name="storeId" th:value="${g.store.id}">
+                            <input type="hidden" name="selected" value="false">
+                            <button class="btn btn-link btn-sm p-0 text-muted text-decoration-none">Bỏ chọn</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <tbody>
+                        <tr th:each="item : ${g.items}">
+                            <td style="width:40px">
+                                <form th:action="@{/cart/toggle}" method="post">
+                                    <input type="hidden" name="itemId" th:value="${item.id}">
+                                    <input type="hidden" name="selected" th:value="${!item.selected}">
+                                    <button type="submit" class="btn btn-sm p-0 border-0 bg-transparent" title="Chọn/Bỏ chọn">
+                                        <i class="bi fs-5" th:classappend="${item.selected} ? 'bi-check-square-fill text-warning' : 'bi-square text-muted'"></i>
+                                    </button>
+                                </form>
+                            </td>
+                            <td style="width:72px">
+                                <img th:src="@{${item.product.mainImage}}" alt="" class="rounded border" style="width:60px;height:60px;object-fit:cover">
+                            </td>
+                            <td>
+                                <a class="fw-semibold text-decoration-none text-dark" th:href="@{/products/{id}(id=${item.product.id})}" th:text="${item.product.name}"></a>
+                                <div class="small text-muted" th:if="${item.styleValue != null}" th:text="${item.styleValue.style.name} + ': ' + ${item.styleValue.valueName}"></div>
+                                <div class="small text-muted" th:text="'Còn lại: ' + ${item.product.stock}"></div>
+                            </td>
+                            <td class="text-nowrap fw-semibold" th:text="${#numbers.formatDecimal(item.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫'"></td>
+                            <td style="width:130px">
+                                <form th:action="@{/cart/update}" method="post" class="input-group input-group-sm">
+                                    <input type="hidden" name="itemId" th:value="${item.id}">
+                                    <input type="number" name="quantity" class="form-control text-center" min="1" th:max="${item.product.stock}" th:value="${item.quantity}">
+                                    <button class="btn btn-outline-secondary" type="submit" title="Cập nhật"><i class="bi bi-check2"></i></button>
+                                </form>
+                            </td>
+                            <td class="text-nowrap text-end accent fw-bold" th:text="${#numbers.formatDecimal(item.product.currentPrice * item.quantity,1,'POINT',0,'COMMA')} + ' ₫'"></td>
+                            <td style="width:45px" class="text-end">
+                                <form th:action="@{/cart/remove}" method="post">
+                                    <input type="hidden" name="itemId" th:value="${item.id}">
+                                    <button class="btn btn-sm btn-outline-danger" type="submit" title="Xóa"><i class="bi bi-trash"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-footer bg-light d-flex justify-content-end gap-2">
+                    <span class="text-muted">Tạm tính shop (đã chọn):</span>
+                    <strong class="accent" th:text="${#numbers.formatDecimal(g.subtotal,1,'POINT',0,'COMMA')} + ' ₫'"></strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card card-body sticky-top z-1" style="top:80px">
+                <h2 class="h5 mb-3">Tóm tắt đơn hàng</h2>
+                <div class="d-flex justify-content-between mb-2">
+                    <span>Sản phẩm đã chọn:</span>
+                    <strong th:text="${selectedCount}"></strong>
+                </div>
+                <div class="d-flex justify-content-between mb-3 fs-5">
+                    <span>Tạm tính:</span>
+                    <strong class="accent" th:text="${#numbers.formatDecimal(selectedTotal,1,'POINT',0,'COMMA')} + ' ₫'"></strong>
+                </div>
+                <a class="btn btn-accent w-100" th:classappend="${selectedCount == 0} ? 'disabled'" th:href="@{/checkout}">
+                    Tiến hành đặt hàng <i class="bi bi-arrow-right"></i>
+                </a>
+                <a class="btn btn-outline-dark w-100 mt-2" th:href="@{/gear-builder}">
+                    <i class="bi bi-tools"></i> Kiểm tra tương thích Gear
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

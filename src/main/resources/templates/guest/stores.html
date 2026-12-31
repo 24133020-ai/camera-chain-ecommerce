@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main-layout}">
+<head><title>Cửa hàng - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+<h1 class="h4 mb-3">Cửa hàng trong chuỗi</h1>
+<div class="row row-cols-1 row-cols-md-3 g-3">
+    <div class="col" th:each="s : ${stores}">
+        <a class="card h-100 text-decoration-none text-reset" th:href="@{/stores/{id}(id=${s.id})}">
+            <img class="card-img-top store-cover" th:src="@{${s.coverOrDefault}}" alt="">
+            <div class="card-body"><h2 class="h6" th:text="${s.name}"></h2><p class="small text-muted" th:text="${s.bio}"></p></div>
+        </a>
+    </div>
+</div>
+</div>
+</body>
+</html>

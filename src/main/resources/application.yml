@@ -1,0 +1,52 @@
+# File dùng chung - chỉ TV1 sửa. Mật khẩu/khóa riêng của từng người đặt trong secret.properties (không commit).
+server:
+  port: 8080
+  servlet:
+    session:
+      tracking-modes: cookie
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  config:
+    import: optional:classpath:secret.properties
+  datasource:
+    url: jdbc:sqlserver://localhost:1433;databaseName=CameraChainDB;encrypt=true;trustServerCertificate=true
+    username: sa
+    password: ${DB_PASSWORD:123456}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: true
+    properties:
+      hibernate:
+        use_nationalized_character_data: true   # NVARCHAR cho tiếng Việt
+        default_batch_fetch_size: 50
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ""
+    password: ""
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 60MB
+
+app:
+  jwt:
+    secret: doi-chuoi-bi-mat-nay-trong-secret-properties-toi-thieu-32-ky-tu
+    expiration-minutes: 1440
+    cookie-secure: false     # đặt true khi chạy HTTPS
+  cloudinary:
+    cloud-name: ""
+    api-key: ""
+    api-secret: ""
+  upload:
+    dir: ${user.home}/camera-chain-uploads

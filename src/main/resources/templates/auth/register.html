@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main-layout}">
+<head><title>Đăng ký - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+<div class="card mx-auto narrow"><div class="card-body p-4">
+    <h1 class="h4 mb-3">Đăng ký</h1>
+    <form th:action="@{/register}" th:object="${registerForm}" method="post" novalidate>
+    <label class="form-label">Họ tên</label>
+    <input class="form-control mb-1" type="text" th:field="*{fullName}" th:errorclass="is-invalid">
+    <div class="invalid-feedback d-block mb-2" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></div>
+    <label class="form-label">Email</label>
+    <input class="form-control mb-1" type="email" th:field="*{email}" th:errorclass="is-invalid">
+    <div class="invalid-feedback d-block mb-2" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
+    <label class="form-label">Mật khẩu (từ 8 ký tự, có chữ và số)</label>
+    <input class="form-control mb-1" type="password" th:field="*{password}" th:errorclass="is-invalid">
+    <div class="invalid-feedback d-block mb-2" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></div>
+    <label class="form-label">Nhập lại mật khẩu</label>
+    <input class="form-control mb-1" type="password" th:field="*{confirmPassword}" th:errorclass="is-invalid">
+    <div class="invalid-feedback d-block mb-2" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></div>
+    <button class="btn btn-accent w-100 mt-3">Đăng ký và nhận OTP</button>
+    </form>
+
+</div></div>
+</div>
+</body>
+</html>

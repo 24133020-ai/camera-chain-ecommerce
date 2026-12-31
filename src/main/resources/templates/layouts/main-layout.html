@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <meta name="ctx" th:content="@{/}">
+    <title>Camera Chain</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap-icons/1.11.3/font/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/theme.css}">
+</head>
+<body class="d-flex flex-column min-vh-100">
+<nav class="navbar navbar-expand-lg navbar-dark bg-obsidian sticky-top">
+    <div class="container">
+        <a class="navbar-brand fw-bold" th:href="@{/}"><i class="bi bi-camera accent"></i> Camera Chain</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Mở menu"><span class="navbar-toggler-icon"></span></button>
+        <div class="collapse navbar-collapse" id="mainNav">
+            <form class="d-flex mx-lg-4 my-2 my-lg-0 flex-grow-1" th:action="@{/products}" method="get">
+                <input class="form-control me-2" type="search" name="q" placeholder="Tìm máy ảnh, ống kính..." th:value="${param.q}">
+                <button class="btn btn-accent" aria-label="Tìm"><i class="bi bi-search"></i></button>
+            </form>
+            <ul class="navbar-nav">
+                <th:block th:if="${currentUser == null}">
+                    <li class="nav-item"><a class="nav-link" th:href="@{/login}">Đăng nhập</a></li>
+                    <li class="nav-item"><a class="nav-link" th:href="@{/register}">Đăng ký</a></li>
+                </th:block>
+                <!-- TV2: thêm icon Giỏ hàng tại đây. TV3: thêm chuông Thông báo tại đây -->
+                <li class="nav-item dropdown" th:if="${currentUser != null}">
+                    <a class="nav-link dropdown-toggle d-flex align-items-center gap-2" href="#" data-bs-toggle="dropdown">
+                        <img class="avatar-sm" th:src="@{${currentUser.avatarOrDefault}}" alt="">
+                        <span th:text="${currentUser.fullName}"></span>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" th:href="@{/user/profile}">Hồ sơ của tôi</a></li>
+                        <li><a class="dropdown-item" th:href="@{/user/addresses}">Sổ địa chỉ</a></li>
+                        <li><a class="dropdown-item" th:href="@{/user/favorites}">Yêu thích</a></li>
+                        <li><a class="dropdown-item" th:href="@{/user/viewed}">Đã xem</a></li>
+                        <li><a class="dropdown-item" th:href="@{/user/password}">Đổi mật khẩu</a></li>
+                        <li th:if="${currentUser.roleName == 'VENDOR'}"><a class="dropdown-item" th:href="@{/vendor}">Kênh người bán</a></li>
+                        <li th:if="${currentUser.roleName == 'MANAGER'}"><a class="dropdown-item" th:href="@{/manager}">Quản lý vận hành</a></li>
+                        <li th:if="${currentUser.roleName == 'ADMIN'}"><a class="dropdown-item" th:href="@{/admin}">Quản trị</a></li>
+                        <li th:if="${currentUser.roleName == 'SHIPPER'}"><a class="dropdown-item" th:href="@{/shipper}">Giao hàng</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><form th:action="@{/logout}" method="post"><button class="dropdown-item">Đăng xuất</button></form></li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+<!-- Mega-menu -->
+<div class="mega-menu bg-white border-bottom">
+    <div class="container d-flex flex-wrap gap-1 py-1">
+        <th:block th:each="cat : ${menuCategories}">
+            <a class="nav-link px-2" th:if="${cat.children.isEmpty()}" th:href="@{/category/{s}(s=${cat.slug})}" th:text="${cat.name}"></a>
+            <div class="dropdown" th:unless="${cat.children.isEmpty()}">
+                <a class="nav-link px-2 dropdown-toggle" href="#" data-bs-toggle="dropdown" th:text="${cat.name}"></a>
+                <ul class="dropdown-menu">
+                    <li><a class="dropdown-item" th:href="@{/category/{s}(s=${cat.slug})}">Tất cả</a></li>
+                    <li th:each="sub : ${cat.children}"><a class="dropdown-item" th:href="@{/category/{s}(s=${sub.slug})}" th:text="${sub.name}"></a></li>
+                </ul>
+            </div>
+        </th:block>
+        <a class="nav-link px-2" th:href="@{/stores}">Cửa hàng chuỗi</a>
+        <a class="nav-link px-2 accent fw-semibold" th:href="@{/gear-builder}"><i class="bi bi-tools"></i> Lắp ráp Gear</a>
+    </div>
+</div>
+<main class="container py-4 flex-grow-1">
+    <div class="alert alert-success" th:if="${success}" th:text="${success}"></div>
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+    <div layout:fragment="content"></div>
+</main>
+<footer class="bg-obsidian text-white-50 py-4 mt-4">
+    <div class="container d-flex flex-wrap justify-content-between gap-2">
+        <span><i class="bi bi-camera accent"></i> Camera Chain - Chuỗi cửa hàng máy ảnh</span><span>Đồ án Lập trình Web</span>
+    </div>
+</footer>
+<script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

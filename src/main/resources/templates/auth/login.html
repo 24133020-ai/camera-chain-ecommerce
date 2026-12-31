@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main-layout}">
+<head><title>Đăng nhập - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+<div class="card mx-auto narrow"><div class="card-body p-4">
+    <h1 class="h4 mb-3">Đăng nhập</h1>
+    <form th:action="@{/login(next=${next})}" th:object="${loginForm}" method="post" novalidate>
+    <label class="form-label">Email</label>
+    <input class="form-control mb-1" type="email" th:field="*{email}" th:errorclass="is-invalid">
+    <div class="invalid-feedback d-block mb-2" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
+    <label class="form-label">Mật khẩu</label>
+    <input class="form-control mb-1" type="password" th:field="*{password}" th:errorclass="is-invalid">
+    <div class="invalid-feedback d-block mb-2" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></div>
+    <button class="btn btn-accent w-100 mt-3">Đăng nhập</button>
+    </form>
+    <div class="d-flex justify-content-between mt-3"><a th:href="@{/forgot-password}">Quên mật khẩu?</a><a th:href="@{/register}">Tạo tài khoản</a></div>
+    <div class="alert alert-info mt-3 mb-0" th:if="${param.logout}">Bạn đã đăng xuất.</div>
+</div></div>
+</div>
+</body>
+</html>

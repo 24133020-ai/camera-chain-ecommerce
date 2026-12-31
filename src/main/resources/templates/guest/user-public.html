@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main-layout}">
+<head><title>Người dùng - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+<div class="card mx-auto narrow-lg">
+    <img class="card-img-top store-cover" th:src="@{${profile.coverOrDefault}}" alt="">
+    <div class="card-body text-center">
+        <img class="avatar-lg mb-2" th:src="@{${profile.avatarOrDefault}}" alt="">
+        <h1 class="h4" th:text="${profile.fullName}"></h1>
+        <p th:text="${profile.bio}"></p>
+        <p class="text-muted small" th:text="'Tham gia từ ' + ${#temporals.format(profile.createdAt,'MM/yyyy')}"></p>
+    </div>
+</div>
+</div>
+</body>
+</html>

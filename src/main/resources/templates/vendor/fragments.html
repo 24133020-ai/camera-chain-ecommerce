@@ -7,6 +7,7 @@
         <a class="nav-link px-2" th:href="@{/vendor(storeId=${shop.id})}">Tổng quan</a>
         <a class="nav-link px-2" th:href="@{/vendor/products(storeId=${shop.id})}">Sản phẩm</a>
         <a class="nav-link px-2" th:href="@{/vendor/orders(storeId=${shop.id})}">Đơn hàng</a>
+        <a class="nav-link px-2" th:href="@{/vendor/chat(storeId=${shop.id})}">Tin nhắn</a>
         <a class="nav-link px-2" th:if="${shopOwner}" th:href="@{/vendor/stores/{id}(id=${shop.id})}">Hồ sơ</a>
         <a class="nav-link px-2" th:if="${shopOwner}" th:href="@{/vendor/stores/{id}/staff(id=${shop.id})}">Nhân viên</a>
         <a class="nav-link px-2" th:if="${shopOwner}" th:href="@{/vendor/vouchers(storeId=${shop.id})}">Voucher</a>

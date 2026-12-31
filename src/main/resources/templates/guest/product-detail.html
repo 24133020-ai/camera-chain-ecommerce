@@ -58,7 +58,8 @@
                 <div class="small text-muted" th:text="${#numbers.formatDecimal(product.store.ratingAvg,1,1)} + ' sao'"></div>
             </div>
             <a class="btn btn-sm btn-outline-dark" th:href="@{/stores/{id}(id=${product.store.id})}">Xem shop</a>
-            <!-- TV3: nút "Chat ngay" (product.store.id) -->
+            <a class="btn btn-sm btn-outline-dark" th:if="${currentUser != null and currentUser.id != product.store.owner.id}"
+               th:href="@{/messages/shop/{id}(id=${product.store.id})}">Chat ngay</a>
         </div></div>
     </div>
 </div>

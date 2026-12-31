@@ -3,6 +3,8 @@
 <head><title>Cửa hàng - Camera Chain</title></head>
 <body>
 <div layout:fragment="content">
+    <a class="btn btn-sm btn-outline-dark mb-2" th:if="${currentUser != null and currentUser.id != store.owner.id}"
+       th:href="@{/messages/shop/{id}(id=${store.id})}">Chat ngay với cửa hàng</a>
 <div class="card mb-4">
     <img class="card-img-top store-cover-lg" th:src="@{${store.coverOrDefault}}" alt="">
     <div class="card-body d-flex flex-wrap align-items-center gap-3">

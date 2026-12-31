@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/dashboard-layout}">
+<head><title>Chat với khách - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+    <div th:replace="~{vendor/fragments :: navigation}"></div>
+    <h1 class="h3">Tin nhắn của cửa hàng</h1>
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="list-group">
+                <a class="list-group-item list-group-item-action" th:each="customer : ${customers}" th:text="${customer.name}"
+                   th:classappend="${customer.id == buyerId ? 'active' : ''}"
+                   th:href="@{/vendor/chat(storeId=${shop.id},buyerId=${customer.id})}"></a>
+            </div>
+            <p th:if="${customers.isEmpty()}" class="text-muted">Chưa có khách nhắn tin.</p>
+        </div>
+        <div class="col-md-8">
+            <div th:if="${buyerId != null}"><div th:replace="~{fragments/realtime :: chat}"></div></div>
+            <p th:unless="${buyerId != null}" class="text-muted">Chọn một khách hàng để xem cuộc trò chuyện.</p>
+        </div>
+    </div>
+</div>
+</body>
+</html>

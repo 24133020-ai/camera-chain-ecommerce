@@ -408,7 +408,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private void publish(Order order, boolean newOrder) {
-        events.publishEvent(new OrderChanged(order.getId(), order.getUser().getId(),
+        events.publishEvent(new OrderChanged(order.getId(), order.getStore().getId(), order.getUser().getId(),
                 order.getStore().getOwner().getId(), order.getStatus(), newOrder));
     }
 

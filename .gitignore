@@ -1,0 +1,4 @@
+target/
+src/main/resources/secret.properties
+*.log
+.idea/

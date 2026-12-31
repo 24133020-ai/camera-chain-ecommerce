@@ -19,9 +19,16 @@ public class ManagerController {
     }
 
     @GetMapping
-    public String panel(@RequestParam(required = false) OrderStatus orderStatus, Model model) {
-        model.addAttribute("stats", adminService.getDashboardStats());
-        model.addAttribute("orders", adminService.listOrdersForManager(orderStatus));
+    public String panel(@RequestParam(required = false) OrderStatus orderStatus,
+                        @RequestParam(required = false) Long storeId, Model model) {
+        model.addAttribute("stats", adminService.getDashboardStats("month"));
+        var orders = adminService.listOrdersForManager(orderStatus);
+        if (storeId != null) {
+            orders = orders.stream().filter(o -> o.getStore() != null && o.getStore().getId().equals(storeId)).toList();
+        }
+        model.addAttribute("orders", orders);
+        model.addAttribute("stores", adminService.listStores(null));
+        model.addAttribute("selectedStoreId", storeId);
         model.addAttribute("shippers", adminService.listShippers());
         model.addAttribute("products", adminService.listProducts(ProductStatus.PENDING));
         return "admin/manager-panel";

@@ -30,8 +30,13 @@
                     <thead class="table-light"><tr><th>Tên</th><th>Slug</th><th>Cha</th><th>Trạng thái</th><th></th></tr></thead>
                     <tbody>
                     <tr th:each="c : ${categories}">
-                        <td th:text="${c.name}"></td>
-                        <td th:text="${c.slug}"></td>
+                        <td colspan="2">
+                            <form th:action="@{/admin/categories/{id}/edit(id=${c.id})}" method="post" class="d-flex gap-1">
+                                <input type="text" name="name" class="form-control form-control-sm" th:value="${c.name}" required>
+                                <input type="text" name="slug" class="form-control form-control-sm" th:value="${c.slug}">
+                                <button class="btn btn-sm btn-outline-primary" type="submit">Lưu</button>
+                            </form>
+                        </td>
                         <td th:text="${c.parent != null ? c.parent.name : '-'}"></td>
                         <td><span th:class="${!c.deleted ? 'badge bg-success' : 'badge bg-secondary'}" th:text="${!c.deleted ? 'Hiển thị' : 'Đã ẩn'}"></span></td>
                         <td>

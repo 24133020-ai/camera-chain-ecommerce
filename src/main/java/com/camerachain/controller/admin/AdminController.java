@@ -19,8 +19,8 @@ public class AdminController {
     }
 
     @GetMapping
-    public String dashboard(Model model) {
-        model.addAttribute("stats", adminService.getDashboardStats());
+    public String dashboard(@RequestParam(defaultValue = "month") String period, Model model) {
+        model.addAttribute("stats", adminService.getDashboardStats(period));
         model.addAttribute("transactions", adminService.listTransactions());
         return "admin/admin-dashboard";
     }
@@ -147,7 +147,25 @@ public class AdminController {
         model.addAttribute("commissions", adminService.listCommissions());
         model.addAttribute("vouchers", adminService.listVouchers());
         model.addAttribute("deliveries", adminService.listDeliveries());
+        model.addAttribute("userLevels", adminService.listUserLevels());
+        model.addAttribute("storeLevels", adminService.listStoreLevels());
         return "admin/system";
+    }
+
+    @PostMapping("/user-levels")
+    public String createUserLevel(@RequestParam String name, @RequestParam(defaultValue = "0") Integer minPoint,
+                                  @RequestParam(defaultValue = "0") BigDecimal discountPercent, RedirectAttributes ra) {
+        adminService.saveUserLevel(name, minPoint, discountPercent);
+        ra.addFlashAttribute("success", "Đã thêm cấp độ người dùng.");
+        return "redirect:/admin/system";
+    }
+
+    @PostMapping("/store-levels")
+    public String createStoreLevel(@RequestParam String name, @RequestParam(defaultValue = "0") Integer minPoint,
+                                   @RequestParam(defaultValue = "0") BigDecimal discountPercent, RedirectAttributes ra) {
+        adminService.saveStoreLevel(name, minPoint, discountPercent);
+        ra.addFlashAttribute("success", "Đã thêm cấp độ cửa hàng.");
+        return "redirect:/admin/system";
     }
 
     @PostMapping("/commissions")

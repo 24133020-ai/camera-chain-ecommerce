@@ -44,23 +44,38 @@ public class AdminManageServiceImpl implements AdminManageService {
 
     @Override
     @Transactional(readOnly = true)
-    public Map<String, Object> getDashboardStats() {
+    public Map<String, Object> getDashboardStats(String period) {
         Map<String, Object> stats = new LinkedHashMap<>();
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime since = switch (period == null ? "month" : period) {
+            case "day" -> now.minusDays(1);
+            case "year" -> now.minusYears(1);
+            default -> now.minusMonths(1);
+        };
         List<Order> allOrders = orderRepo.findAll();
-        BigDecimal totalRevenue = allOrders.stream()
+        List<Order> filteredOrders = allOrders.stream()
+                .filter(o -> o.getCreatedAt() == null || !o.getCreatedAt().isBefore(since))
+                .toList();
+        BigDecimal totalRevenue = filteredOrders.stream()
                 .filter(o -> o.getStatus() == OrderStatus.DELIVERED && o.getTotal() != null)
                 .map(Order::getTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        long deliveredCount = allOrders.stream().filter(o -> o.getStatus() == OrderStatus.DELIVERED).count();
-        long shippingCount = allOrders.stream().filter(o -> o.getStatus() == OrderStatus.SHIPPING || o.getStatus() == OrderStatus.PICKED_UP).count();
-        long pendingCount = allOrders.stream().filter(o -> o.getStatus() == OrderStatus.NEW || o.getStatus() == OrderStatus.CONFIRMED).count();
-        long cancelledCount = allOrders.stream().filter(o -> o.getStatus() == OrderStatus.CANCELLED || o.getStatus() == OrderStatus.RETURN_REFUND).count();
+        long deliveredCount = filteredOrders.stream().filter(o -> o.getStatus() == OrderStatus.DELIVERED).count();
+        long shippingCount = filteredOrders.stream().filter(o -> o.getStatus() == OrderStatus.SHIPPING || o.getStatus() == OrderStatus.PICKED_UP).count();
+        long pendingCount = filteredOrders.stream().filter(o -> o.getStatus() == OrderStatus.NEW || o.getStatus() == OrderStatus.CONFIRMED).count();
+        long cancelledCount = filteredOrders.stream().filter(o -> o.getStatus() == OrderStatus.CANCELLED || o.getStatus() == OrderStatus.RETURN_REFUND).count();
 
+        long newUsers = userRepo.findAll().stream().filter(u -> u.getCreatedAt() != null && !u.getCreatedAt().isBefore(since)).count();
+        long newStores = storeRepo.findAll().stream().filter(s -> s.getCreatedAt() != null && !s.getCreatedAt().isBefore(since)).count();
+
+        stats.put("period", period == null ? "month" : period);
         stats.put("totalUsers", userRepo.count());
+        stats.put("newUsers", newUsers);
         stats.put("totalStores", storeRepo.count());
+        stats.put("newStores", newStores);
         stats.put("totalProducts", productRepo.count());
-        stats.put("totalOrders", allOrders.size());
+        stats.put("totalOrders", filteredOrders.size());
         stats.put("totalRevenue", totalRevenue);
         stats.put("deliveredCount", deliveredCount);
         stats.put("shippingCount", shippingCount);
@@ -350,9 +365,31 @@ public class AdminManageServiceImpl implements AdminManageService {
     }
 
     @Override
+    @Transactional
+    public void saveUserLevel(String name, Integer minPoint, BigDecimal discountPercent) {
+        if (name == null || name.isBlank()) throw new BusinessException("Tên cấp độ không được để trống");
+        UserLevel lv = new UserLevel();
+        lv.setName(name.trim());
+        lv.setMinPoint(minPoint != null ? minPoint : 0);
+        lv.setDiscountPercent(discountPercent != null ? discountPercent.intValue() : 0);
+        userLevelRepo.save(lv);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<StoreLevel> listStoreLevels() {
         return storeLevelRepo.findAll();
+    }
+
+    @Override
+    @Transactional
+    public void saveStoreLevel(String name, Integer minPoint, BigDecimal discountPercent) {
+        if (name == null || name.isBlank()) throw new BusinessException("Tên cấp độ cửa hàng không được để trống");
+        StoreLevel lv = new StoreLevel();
+        lv.setName(name.trim());
+        lv.setMinPoint(minPoint != null ? minPoint : 0);
+        lv.setDiscountPercent(discountPercent != null ? discountPercent.intValue() : 0);
+        storeLevelRepo.save(lv);
     }
 
     @Override

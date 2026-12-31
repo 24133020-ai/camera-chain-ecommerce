@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 public interface AdminManageService {
-    Map<String, Object> getDashboardStats();
+    Map<String, Object> getDashboardStats(String period);
 
     List<User> listUsers(String keyword);
     void toggleUserActive(Long userId);
@@ -45,7 +45,9 @@ public interface AdminManageService {
 
     List<Transaction> listTransactions();
     List<UserLevel> listUserLevels();
+    void saveUserLevel(String name, Integer minPoint, BigDecimal discountPercent);
     List<StoreLevel> listStoreLevels();
+    void saveStoreLevel(String name, Integer minPoint, BigDecimal discountPercent);
 
     List<Order> listOrdersForManager(OrderStatus status);
     void assignOrderToShipper(Long orderId, Long shipperId, String note);

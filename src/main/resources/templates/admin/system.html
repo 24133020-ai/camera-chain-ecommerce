@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/dashboard-layout}">
+<body>
+<div layout:fragment="content">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="fw-bold mb-0">Cấu hình Hoa hồng, Voucher & Vận chuyển</h4>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/admin}">← Quay lại Dashboard</a>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold">Chính sách Hoa hồng (Commission)</div>
+                <div class="card-body">
+                    <form th:action="@{/admin/commissions}" method="post" class="vstack gap-2 mb-3">
+                        <input type="text" name="name" class="form-control form-control-sm" placeholder="Tên gói (VD: Gói Chuẩn)" required>
+                        <input type="number" step="0.1" name="ratePercent" class="form-control form-control-sm" placeholder="Tỷ lệ % (VD: 5.0)" required>
+                        <input type="text" name="description" class="form-control form-control-sm" placeholder="Mô tả">
+                        <button class="btn btn-accent btn-sm" type="submit">Thêm hoa hồng</button>
+                    </form>
+                    <ul class="list-group list-group-flush small">
+                        <li class="list-group-item d-flex justify-content-between" th:each="c : ${commissions}">
+                            <span th:text="${c.name}"></span>
+                            <strong th:text="${c.ratePercent} + '%'"></strong>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold">Voucher Toàn sàn</div>
+                <div class="card-body">
+                    <form th:action="@{/admin/vouchers}" method="post" class="vstack gap-2 mb-3">
+                        <input type="text" name="code" class="form-control form-control-sm" placeholder="Mã (VD: CAMERA10)" required>
+                        <select name="discountType" class="form-select form-select-sm">
+                            <option value="PERCENT">Giảm theo %</option>
+                            <option value="AMOUNT">Giảm tiền cố định</option>
+                            <option value="FREESHIP">Miễn phí vận chuyển</option>
+                        </select>
+                        <input type="number" name="discountValue" class="form-control form-control-sm" placeholder="Giá trị giảm" required>
+                        <input type="number" name="minOrder" class="form-control form-control-sm" placeholder="Đơn tối thiểu">
+                        <input type="number" name="quantity" class="form-control form-control-sm" placeholder="Số lượng (mặc định 100)" value="100" min="1">
+                        <button class="btn btn-accent btn-sm" type="submit">Tạo Voucher</button>
+                    </form>
+                    <ul class="list-group list-group-flush small">
+                        <li class="list-group-item d-flex justify-content-between align-items-center" th:each="v : ${vouchers}">
+                            <div><strong th:text="${v.code}"></strong> (<span th:text="${v.discountValue}"></span>)</div>
+                            <form th:action="@{/admin/vouchers/{id}/toggle(id=${v.id})}" method="post">
+                                <button class="btn btn-xs btn-outline-secondary" type="submit" th:text="${v.active ? 'Tắt' : 'Bật'}"></button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold">Đơn vị Vận chuyển (Delivery)</div>
+                <div class="card-body">
+                    <form th:action="@{/admin/deliveries}" method="post" class="vstack gap-2 mb-3">
+                        <input type="text" name="name" class="form-control form-control-sm" placeholder="Tên đơn vị (VD: Giao Hàng Nhanh)" required>
+                        <input type="number" name="baseFee" class="form-control form-control-sm" placeholder="Phí cơ bản (VNĐ)" required>
+                        <input type="text" name="description" class="form-control form-control-sm" placeholder="Mô tả">
+                        <button class="btn btn-accent btn-sm" type="submit">Thêm đơn vị</button>
+                    </form>
+                    <ul class="list-group list-group-flush small">
+                        <li class="list-group-item" th:each="d : ${deliveries}">
+                            <form th:action="@{/admin/deliveries/{id}/edit(id=${d.id})}" method="post" class="d-flex gap-1 mb-1">
+                                <input type="text" name="name" class="form-control form-control-sm" th:value="${d.name}" required>
+                                <input type="number" name="baseFee" class="form-control form-control-sm" th:value="${d.fee}" style="width:95px" required>
+                                <button class="btn btn-sm btn-outline-primary" type="submit">Lưu</button>
+                            </form>
+                            <form th:action="@{/admin/deliveries/{id}/toggle(id=${d.id})}" method="post" class="text-end">
+                                <button class="btn btn-xs btn-outline-secondary" type="submit" th:text="${d.active ? 'Tắt' : 'Bật'}"></button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mt-1">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold">Cấp độ Người dùng (UserLevel)</div>
+                <div class="card-body">
+                    <form th:action="@{/admin/user-levels}" method="post" class="row g-2 mb-3">
+                        <div class="col-md-5"><input type="text" name="name" class="form-control form-control-sm" placeholder="Tên cấp (VD: VIP)" required></div>
+                        <div class="col-md-3"><input type="number" name="minPoint" class="form-control form-control-sm" placeholder="Điểm" value="100"></div>
+                        <div class="col-md-2"><input type="number" step="0.1" name="discountPercent" class="form-control form-control-sm" placeholder="%" value="5"></div>
+                        <div class="col-md-2"><button class="btn btn-accent btn-sm w-100" type="submit">Thêm</button></div>
+                    </form>
+                    <ul class="list-group list-group-flush small">
+                        <li class="list-group-item d-flex justify-content-between" th:each="lv : ${userLevels}">
+                            <strong th:text="${lv.name}"></strong>
+                            <span>Điểm: <span th:text="${lv.minPoint}">0</span> · Giảm: <span th:text="${lv.discountPercent}">0</span>%</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold">Cấp độ Cửa hàng (StoreLevel)</div>
+                <div class="card-body">
+                    <form th:action="@{/admin/store-levels}" method="post" class="row g-2 mb-3">
+                        <div class="col-md-5"><input type="text" name="name" class="form-control form-control-sm" placeholder="Tên cấp (VD: Mall)" required></div>
+                        <div class="col-md-3"><input type="number" name="minPoint" class="form-control form-control-sm" placeholder="Điểm" value="100"></div>
+                        <div class="col-md-2"><input type="number" step="0.1" name="discountPercent" class="form-control form-control-sm" placeholder="%" value="2"></div>
+                        <div class="col-md-2"><button class="btn btn-accent btn-sm w-100" type="submit">Thêm</button></div>
+                    </form>
+                    <ul class="list-group list-group-flush small">
+                        <li class="list-group-item d-flex justify-content-between" th:each="lv : ${storeLevels}">
+                            <strong th:text="${lv.name}"></strong>
+                            <span>Điểm: <span th:text="${lv.minPoint}">0</span> · Giảm phí: <span th:text="${lv.discountPercent}">0</span>%</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

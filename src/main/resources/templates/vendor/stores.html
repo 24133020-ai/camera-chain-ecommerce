@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/dashboard-layout}">
+<head><title>Cửa hàng của tôi - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+
+    <h1 class="h3 mb-3">Cửa hàng của tôi</h1>
+    <a class="btn btn-accent mb-3" th:href="@{/vendor/register}">Đăng ký cửa hàng</a>
+    <div class="list-group">
+        <a class="list-group-item list-group-item-action d-flex justify-content-between" th:each="entry : ${shops}"
+           th:href="@{/vendor(storeId=${entry.id})}"><span th:text="${entry.name}"></span><span th:text="${entry.status}"></span></a>
+        <p class="text-muted" th:if="${shops.isEmpty()}">Bạn chưa có cửa hàng.</p>
+    </div>
+</div>
+</body>
+</html>

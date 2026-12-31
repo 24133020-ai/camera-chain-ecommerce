@@ -1,11 +1,16 @@
 package com.camerachain.service.impl;
 
 import com.camerachain.dto.CheckoutForm;
+import com.camerachain.dto.CheckoutQuote;
 import com.camerachain.entity.*;
 import com.camerachain.repository.*;
 import com.camerachain.service.BusinessException;
+import com.camerachain.service.FileStorageService;
 import com.camerachain.service.NotFoundException;
 import com.camerachain.service.checkout.OrderService;
+import com.camerachain.service.checkout.OrderChanged;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,160 +21,178 @@ import java.util.*;
 
 @Service
 public class OrderServiceImpl implements OrderService {
+    private static final String PAYMENT_ATTEMPT = "VNPAY_ATTEMPT";
+    private static final List<String> CAPTURE_TYPES = List.of("PAYMENT", "PAYMENT_DUPLICATE");
 
     private final CartRepository cartRepository;
     private final CartItemRepository cartItemRepository;
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
-    private final UserRepository userRepository;
     private final UserAddressRepository addressRepository;
     private final DeliveryRepository deliveryRepository;
     private final VoucherRepository voucherRepository;
     private final TransactionRepository transactionRepository;
 
+    private final StoreRepository storeRepository;
+    private final FileStorageService files;
+    private final ApplicationEventPublisher events;
+
     public OrderServiceImpl(CartRepository cartRepository,
                             CartItemRepository cartItemRepository,
                             OrderRepository orderRepository,
                             ProductRepository productRepository,
-                            UserRepository userRepository,
                             UserAddressRepository addressRepository,
                             DeliveryRepository deliveryRepository,
                             VoucherRepository voucherRepository,
-                            TransactionRepository transactionRepository) {
+                            TransactionRepository transactionRepository,
+                            StoreRepository storeRepository, FileStorageService files,
+                            ApplicationEventPublisher events) {
         this.cartRepository = cartRepository;
         this.cartItemRepository = cartItemRepository;
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
-        this.userRepository = userRepository;
         this.addressRepository = addressRepository;
         this.deliveryRepository = deliveryRepository;
         this.voucherRepository = voucherRepository;
         this.transactionRepository = transactionRepository;
+        this.storeRepository = storeRepository;
+        this.files = files;
+        this.events = events;
     }
 
     @Override
     @Transactional
     public List<Order> placeOrders(Long userId, CheckoutForm form) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng"));
+        if (form.getPaymentMethod() != PaymentMethod.COD && form.getPaymentMethod() != PaymentMethod.VNPAY) {
+            throw new BusinessException("Phương thức thanh toán không được hỗ trợ");
+        }
+        Cart cart = cartRepository.lockByUserId(userId)
+                .orElseThrow(() -> new BusinessException("Giỏ hàng của bạn đang trống"));
+        Checkout checkout = prepareCheckout(userId, cart, form);
+        if (form.getPaymentMethod() == PaymentMethod.VNPAY && checkout.groups().stream()
+                .map(group -> group.subtotal().add(group.shipping()).subtract(group.discount()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add).signum() == 0) {
+            throw new BusinessException("Chọn COD cho đơn hàng có tổng thanh toán bằng 0");
+        }
+        Map<Long, Integer> quantities = new TreeMap<>();
+        for (CartItem item : checkout.items()) {
+            quantities.merge(item.getProduct().getId(), item.getQuantity(), Math::addExact);
+        }
+        quantities.forEach((productId, quantity) -> {
+            if (productRepository.reserveStock(productId, quantity) != 1) {
+                throw new BusinessException("Tồn kho vừa thay đổi. Vui lòng kiểm tra lại giỏ hàng");
+            }
+        });
+
+        String reference = form.getPaymentMethod() == PaymentMethod.VNPAY ? paymentReference() : null;
+        List<Order> orders = new ArrayList<>();
+        for (StoreQuote group : checkout.groups()) {
+            if (group.voucher() != null && voucherRepository.redeem(group.voucher().getId()) != 1) {
+                throw new BusinessException("Mã giảm giá đã hết lượt sử dụng");
+            }
+            Order order = createOrder(checkout, group, form.getPaymentMethod(), reference);
+            orderRepository.save(order);
+            if (reference != null) record(order, PAYMENT_ATTEMPT, order.getTotal(), "PENDING", reference);
+            orders.add(order);
+            if (order.getPaymentMethod() == PaymentMethod.COD) publish(order, true);
+        }
+        cartItemRepository.deleteAll(checkout.items());
+        return orders;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CheckoutQuote quote(Long userId, CheckoutForm form) {
         Cart cart = cartRepository.findByUserId(userId)
                 .orElseThrow(() -> new BusinessException("Giỏ hàng của bạn đang trống"));
-        List<CartItem> selected = cartItemRepository.findByCartIdAndSelectedTrue(cart.getId());
-        if (selected.isEmpty()) {
-            throw new BusinessException("Vui lòng chọn ít nhất một sản phẩm để đặt hàng");
-        }
-
-        UserAddress address = addressRepository.findById(form.getAddressId())
-                .filter(a -> a.getUser().getId().equals(userId))
-                .orElseThrow(() -> new NotFoundException("Địa chỉ nhận hàng không hợp lệ"));
-        Delivery delivery = deliveryRepository.findById(form.getDeliveryId())
-                .orElseThrow(() -> new NotFoundException("Đơn vị vận chuyển không hợp lệ"));
-
-        // Kiểm tra tồn kho trước khi tạo đơn
-        for (CartItem item : selected) {
-            Product p = item.getProduct();
-            if (!p.isActive() || p.getStatus() != ProductStatus.APPROVED) {
-                throw new BusinessException("Sản phẩm '" + p.getName() + "' hiện ngừng kinh doanh");
-            }
-            if (p.getStock() < item.getQuantity()) {
-                throw new BusinessException("Sản phẩm '" + p.getName() + "' chỉ còn " + p.getStock() + " trong kho");
-            }
-        }
-
-        // Nhóm sản phẩm theo từng cửa hàng -> tạo mỗi shop 1 đơn hàng
-        Map<Long, List<CartItem>> byStore = new LinkedHashMap<>();
-        for (CartItem item : selected) {
-            byStore.computeIfAbsent(item.getProduct().getStore().getId(), k -> new ArrayList<>()).add(item);
-        }
-
-        String sharedTxnRef = form.getPaymentMethod() == PaymentMethod.COD
-                ? null
-                : "CC" + System.currentTimeMillis() + userId;
-
-        boolean voucherUsed = false;
-        List<Order> createdOrders = new ArrayList<>();
-        String fullAddress = address.getFullAddress();
-
-        for (List<CartItem> storeItems : byStore.values()) {
-            Store store = storeItems.get(0).getProduct().getStore();
-            BigDecimal subtotal = BigDecimal.ZERO;
-            for (CartItem ci : storeItems) {
-                subtotal = subtotal.add(ci.getProduct().getCurrentPrice()
-                        .multiply(BigDecimal.valueOf(ci.getQuantity())));
-            }
-
-            BigDecimal shippingFee = delivery.getFee() != null ? delivery.getFee() : BigDecimal.ZERO;
-            BigDecimal discount = BigDecimal.ZERO;
-            Voucher appliedVoucher = null;
-
-            // Áp dụng chiết khấu theo hạng người dùng (UserLevel)
-            if (user.getLevel() != null && user.getLevel().getDiscountPercent() > 0) {
-                BigDecimal levelDiscount = subtotal
-                        .multiply(BigDecimal.valueOf(user.getLevel().getDiscountPercent()))
-                        .divide(BigDecimal.valueOf(100), 0, RoundingMode.FLOOR);
-                discount = discount.add(levelDiscount);
-            }
-
-            // Áp dụng mã giảm giá nếu có
-            if (!voucherUsed && form.getVoucherCode() != null && !form.getVoucherCode().isBlank()) {
-                Optional<Voucher> vOpt = validateVoucher(form.getVoucherCode().trim(), subtotal, store.getId());
-                if (vOpt.isPresent()) {
-                    appliedVoucher = vOpt.get();
-                    discount = discount.add(calculateDiscount(appliedVoucher, subtotal, shippingFee));
-                    appliedVoucher.setUsed(appliedVoucher.getUsed() + 1);
-                    voucherRepository.save(appliedVoucher);
-                    voucherUsed = true;
-                }
-            }
-
-            BigDecimal total = subtotal.add(shippingFee).subtract(discount);
-            if (total.compareTo(BigDecimal.ZERO) < 0) {
-                total = BigDecimal.ZERO;
-            }
-
-            Order order = new Order();
-            order.setUser(user);
-            order.setStore(store);
-            order.setDelivery(delivery);
-            order.setVoucher(appliedVoucher);
-            order.setStatus(OrderStatus.NEW);
-            order.setRecipientName(address.getRecipientName());
-            order.setRecipientPhone(address.getPhone());
-            order.setShippingAddress(fullAddress);
-            order.setSubtotal(subtotal);
-            order.setDiscount(discount);
-            order.setShippingFee(shippingFee);
-            order.setTotal(total);
-            order.setPaymentMethod(form.getPaymentMethod());
-            order.setPaymentStatus(PaymentStatus.UNPAID);
-            order.setVnpTxnRef(sharedTxnRef);
-            order.setCreatedAt(LocalDateTime.now());
-            order.setUpdatedAt(LocalDateTime.now());
-
-            for (CartItem ci : storeItems) {
-                Product p = ci.getProduct();
-                OrderItem oi = new OrderItem();
-                oi.setOrder(order);
-                oi.setProduct(p);
-                oi.setStyleValue(ci.getStyleValue());
-                oi.setQuantity(ci.getQuantity());
-                oi.setPrice(p.getCurrentPrice());
-                order.getItems().add(oi);
-
-                // Trừ tồn kho an toàn ngay trong @Transactional
-                p.setStock(p.getStock() - ci.getQuantity());
-                p.setSoldCount(p.getSoldCount() + ci.getQuantity());
-                productRepository.save(p);
-            }
-
-            orderRepository.save(order);
-            createdOrders.add(order);
-        }
-
-        // Xóa các sản phẩm đã đặt khỏi giỏ hàng
-        cartItemRepository.deleteAll(selected);
-        return createdOrders;
+        List<StoreQuote> groups = prepareCheckout(userId, cart, form).groups();
+        BigDecimal subtotal = groups.stream().map(StoreQuote::subtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal shipping = groups.stream().map(StoreQuote::shipping).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal discount = groups.stream().map(StoreQuote::discount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new CheckoutQuote(subtotal, shipping, discount, subtotal.add(shipping).subtract(discount));
     }
+
+    private Checkout prepareCheckout(Long userId, Cart cart, CheckoutForm form) {
+        List<CartItem> items = cartItemRepository.findByCartIdAndSelectedTrue(cart.getId());
+        if (items.isEmpty()) throw new BusinessException("Vui lòng chọn ít nhất một sản phẩm để đặt hàng");
+        User user = cart.getUser();
+        UserAddress address = Optional.ofNullable(form.getAddressId()).flatMap(addressRepository::findById)
+                .filter(a -> a.getUser().getId().equals(userId))
+                .orElseThrow(() -> new BusinessException("Địa chỉ nhận hàng không hợp lệ"));
+        Delivery delivery = Optional.ofNullable(form.getDeliveryId()).flatMap(deliveryRepository::findById)
+                .filter(d -> d.isActive() && !d.isDeleted())
+                .orElseThrow(() -> new BusinessException("Đơn vị vận chuyển không hợp lệ"));
+        Map<Long, List<CartItem>> byStore = new TreeMap<>();
+        for (CartItem item : items) {
+            Product product = item.getProduct();
+            Store store = product.getStore();
+            if (item.getQuantity() < 1 || !product.isActive() || product.getStatus() != ProductStatus.APPROVED
+                    || !store.isOpen() || store.getStatus() != StoreStatus.APPROVED) {
+                throw new BusinessException("Sản phẩm " + product.getName() + " hiện không thể mua");
+            }
+            StyleValue style = item.getStyleValue();
+            if (style != null && (style.isDeleted() || style.getStyle().isDeleted()
+                    || !product.getStyleValues().contains(style))) {
+                throw new BusinessException("Phiên bản của " + product.getName() + " không còn hợp lệ");
+            }
+            byStore.computeIfAbsent(store.getId(), key -> new ArrayList<>()).add(item);
+        }
+        boolean hasCode = form.getVoucherCode() != null && !form.getVoucherCode().isBlank();
+        boolean applied = false;
+        List<StoreQuote> groups = new ArrayList<>();
+        BigDecimal shipping = Objects.requireNonNullElse(delivery.getFee(), BigDecimal.ZERO);
+        for (var entry : byStore.entrySet()) {
+            List<CartItem> group = entry.getValue();
+            BigDecimal subtotal = group.stream()
+                    .map(item -> item.getProduct().getCurrentPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            int memberRate = user.getLevel() == null ? 0 : user.getLevel().getDiscountPercent();
+            BigDecimal discount = percentOf(subtotal, BigDecimal.valueOf(memberRate));
+            Voucher voucher = hasCode && !applied
+                    ? validateVoucher(form.getVoucherCode(), subtotal, entry.getKey()).orElse(null) : null;
+            if (voucher != null) {
+                applied = true;
+                discount = discount.add(calculateDiscount(voucher, subtotal, shipping));
+            }
+            groups.add(new StoreQuote(group, group.get(0).getProduct().getStore(), voucher, subtotal,
+                    shipping, discount.min(subtotal.add(shipping))));
+        }
+        if (hasCode && !applied) throw new BusinessException("Mã giảm giá không áp dụng được cho giỏ hàng");
+        return new Checkout(user, address, delivery, items, groups);
+    }
+
+    private Order createOrder(Checkout checkout, StoreQuote group, PaymentMethod method, String reference) {
+        Order order = new Order();
+        order.setUser(checkout.user());
+        order.setStore(group.store());
+        order.setDelivery(checkout.delivery());
+        order.setVoucher(group.voucher());
+        order.setRecipientName(checkout.address().getRecipientName());
+        order.setRecipientPhone(checkout.address().getPhone());
+        order.setShippingAddress(checkout.address().getFullAddress());
+        order.setSubtotal(group.subtotal());
+        order.setDiscount(group.discount());
+        order.setShippingFee(group.shipping());
+        order.setTotal(group.subtotal().add(group.shipping()).subtract(group.discount()));
+        order.setPaymentMethod(method);
+        order.setVnpTxnRef(reference);
+        for (CartItem item : group.items()) {
+            OrderItem line = new OrderItem();
+            line.setOrder(order);
+            line.setProduct(item.getProduct());
+            line.setStyleValue(item.getStyleValue());
+            line.setQuantity(item.getQuantity());
+            line.setPrice(item.getProduct().getCurrentPrice());
+            order.getItems().add(line);
+        }
+        return order;
+    }
+
+    private record Checkout(User user, UserAddress address, Delivery delivery, List<CartItem> items,
+                            List<StoreQuote> groups) { }
+
+    private record StoreQuote(List<CartItem> items, Store store, Voucher voucher, BigDecimal subtotal,
+                              BigDecimal shipping, BigDecimal discount) { }
 
     @Override
     @Transactional(readOnly = true)
@@ -190,66 +213,217 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public void cancelOrder(Long userId, Long orderId) {
-        Order order = orderRepository.findByIdAndUserId(orderId, userId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
-        if (order.getStatus() != OrderStatus.NEW && order.getStatus() != OrderStatus.CONFIRMED) {
-            throw new BusinessException("Chỉ có thể hủy đơn khi chưa giao cho đơn vị vận chuyển");
-        }
-        order.setStatus(OrderStatus.CANCELLED);
-        if (order.getPaymentStatus() == PaymentStatus.PAID) {
-            order.setPaymentStatus(PaymentStatus.REFUNDED);
-        }
-        order.setUpdatedAt(LocalDateTime.now());
-        // Hoàn lại tồn kho
-        for (OrderItem oi : order.getItems()) {
-            Product p = oi.getProduct();
-            p.setStock(p.getStock() + oi.getQuantity());
-            p.setSoldCount(Math.max(0, p.getSoldCount() - oi.getQuantity()));
-            productRepository.save(p);
-        }
-        orderRepository.save(order);
+        transition(requireBuyer(lockOrder(orderId), userId), OrderStatus.CANCELLED, null);
     }
 
     @Override
     @Transactional
-    public void requestReturn(Long userId, Long orderId, String reason) {
-        Order order = orderRepository.findByIdAndUserId(orderId, userId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
-        if (order.getStatus() != OrderStatus.DELIVERED) {
-            throw new BusinessException("Chỉ có thể yêu cầu trả hàng với đơn đã giao thành công");
+    public void changeStatus(Long orderId, OrderStatus next, String note) {
+        transition(lockOrder(orderId), next, note);
+    }
+
+    private void transition(Order order, OrderStatus next, String note) {
+        boolean allowed = switch (order.getStatus()) {
+            case NEW -> next == OrderStatus.CANCELLED || next == OrderStatus.CONFIRMED;
+            case CONFIRMED -> next == OrderStatus.PICKED_UP || next == OrderStatus.CANCELLED;
+            case PICKED_UP -> next == OrderStatus.SHIPPING;
+            case SHIPPING -> next == OrderStatus.DELIVERED || next == OrderStatus.RETURN_REFUND;
+            default -> false;
+        };
+        if (!allowed) throw new BusinessException("Không thể chuyển trạng thái đơn theo yêu cầu");
+        if (next == OrderStatus.CONFIRMED && order.getPaymentMethod() != PaymentMethod.COD
+                && order.getPaymentStatus() != PaymentStatus.PAID) {
+            throw new BusinessException("Đơn thanh toán online chưa được xác nhận thanh toán");
         }
+        if (next == OrderStatus.DELIVERED) {
+            order.setPaymentStatus(PaymentStatus.PAID);
+            settleSale(order);
+        } else if (next == OrderStatus.CANCELLED || next == OrderStatus.RETURN_REFUND) {
+            restoreInventory(order);
+            if (order.getPaymentStatus() == PaymentStatus.PAID) recordRefund(order);
+            order.setReturnReason(cleanNote(note));
+        }
+        order.setStatus(next);
+        order.setUpdatedAt(LocalDateTime.now());
+        publish(order, false);
+    }
+
+    @Override
+    @Transactional
+    public void requestReturn(Long userId, Long orderId, String reason, MultipartFile image) {
+        Order order = requireBuyer(lockOrder(orderId), userId);
+        String normalized = cleanNote(reason);
+        if (order.getStatus() != OrderStatus.DELIVERED || order.getPaymentStatus() != PaymentStatus.PAID
+                || normalized == null) {
+            throw new BusinessException("Chỉ có thể trả đơn đã giao và phải nhập lý do trả hàng");
+        }
+        order.setReturnReason(normalized);
+        order.setReturnImageUrl(image == null || image.isEmpty() ? null : files.upload(image, "returns", false).url());
         order.setStatus(OrderStatus.RETURN_REFUND);
         order.setUpdatedAt(LocalDateTime.now());
-        orderRepository.save(order);
+        publish(order, false);
     }
 
     @Override
     @Transactional
-    public void confirmVnpayPayment(String vnpTxnRef, boolean success) {
-        List<Order> orders = orderRepository.findByVnpTxnRef(vnpTxnRef);
-        if (orders.isEmpty()) {
-            throw new NotFoundException("Không tìm thấy giao dịch VNPay: " + vnpTxnRef);
+    public void decideReturn(Long orderId, boolean accept) {
+        Order order = lockOrder(orderId);
+        if (order.getStatus() != OrderStatus.RETURN_REFUND || order.getPaymentStatus() != PaymentStatus.PAID) {
+            throw new BusinessException("Đơn hàng không có yêu cầu trả hàng đang chờ xử lý");
+        }
+        if (accept) {
+            restoreInventory(order);
+            transactionRepository.findFirstByOrderIdAndType(orderId, "SALE").ifPresent(sale -> {
+                BigDecimal commission = transactionRepository.findFirstByOrderIdAndType(orderId, "COMMISSION")
+                        .map(Transaction::getAmount).orElse(BigDecimal.ZERO);
+                BigDecimal credited = sale.getAmount().subtract(commission);
+                storeRepository.adjustWallet(order.getStore().getId(), credited.negate());
+                record(order, "SALE_REVERSAL", credited, "SUCCESS", "Điều chỉnh số dư khi trả hàng");
+            });
+            recordRefund(order);
+        } else {
+            order.setStatus(OrderStatus.DELIVERED);
+        }
+        order.setUpdatedAt(LocalDateTime.now());
+        publish(order, false);
+    }
+
+    private void restoreInventory(Order order) {
+        Map<Long, Integer> quantities = new TreeMap<>();
+        for (OrderItem item : order.getItems()) {
+            quantities.merge(item.getProduct().getId(), item.getQuantity(), Math::addExact);
+        }
+        quantities.forEach(productRepository::restoreStock);
+        if (order.getVoucher() != null) voucherRepository.restoreUse(order.getVoucher().getId());
+    }
+
+    private void settleSale(Order order) {
+        Store store = order.getStore();
+        BigDecimal revenue = order.getSubtotal().subtract(order.getDiscount()).max(BigDecimal.ZERO);
+        Commission policy = store.getCommission();
+        BigDecimal rate = policy == null ? BigDecimal.ZERO : Objects.requireNonNullElse(policy.getRatePercent(), BigDecimal.ZERO);
+        BigDecimal commission = percentOf(revenue, rate).max(BigDecimal.ZERO).min(revenue);
+        storeRepository.adjustWallet(store.getId(), revenue.subtract(commission));
+        record(order, "SALE", revenue, "SUCCESS", "Doanh thu đơn đã giao, chưa trừ hoa hồng");
+        record(order, "COMMISSION", commission, "SUCCESS", "Hoa hồng đơn đã giao");
+    }
+
+    private void recordRefund(Order order) {
+        order.setPaymentStatus(PaymentStatus.REFUNDED);
+        record(order, "REFUND", order.getTotal(), "PENDING", "Đã ghi nhận hoàn tiền nội bộ, chờ đối soát");
+    }
+
+    private void record(Order order, String type, BigDecimal amount, String status, String note) {
+        Transaction tx = new Transaction();
+        tx.setStore(order.getStore());
+        tx.setOrder(order);
+        tx.setType(type);
+        tx.setAmount(amount);
+        tx.setStatus(status);
+        tx.setNote(note);
+        transactionRepository.save(tx);
+    }
+
+    @Override
+    @Transactional
+    public BigDecimal getPaymentTotal(Long userId, String reference) {
+        return paymentGroup(userId, reference).stream().map(Order::getTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    @Override
+    @Transactional
+    public void confirmVnpayPayment(Long userId, String reference, BigDecimal amount) {
+        List<Order> orders = paymentGroup(userId, reference);
+        BigDecimal expected = orders.stream().map(Order::getTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (amount == null || expected.compareTo(amount) != 0) {
+            throw new BusinessException("Số tiền thanh toán không khớp với đơn hàng");
         }
         for (Order order : orders) {
-            if (success) {
-                order.setPaymentStatus(PaymentStatus.PAID);
-                order.setUpdatedAt(LocalDateTime.now());
-                orderRepository.save(order);
-
-                Transaction tx = new Transaction();
-                tx.setStore(order.getStore());
-                tx.setOrder(order);
-                tx.setAmount(order.getTotal());
-                tx.setType("PAYMENT");
-                tx.setStatus("SUCCESS");
-                tx.setNote("Thanh toán VNPay thành công (" + vnpTxnRef + ")");
-                transactionRepository.save(tx);
+            if (transactionRepository.existsByOrderIdAndTypeInAndNote(order.getId(), CAPTURE_TYPES, reference)) {
+                continue;
+            }
+            if (order.getPaymentStatus() != PaymentStatus.UNPAID) {
+                String legacyNote = "Thanh toán VNPay thành công (" + reference + ")";
+                if (!transactionRepository.existsByOrderIdAndTypeInAndNote(order.getId(), CAPTURE_TYPES, legacyNote)) {
+                    record(order, "PAYMENT_DUPLICATE", order.getTotal(), "SUCCESS", reference);
+                    record(order, "REFUND", order.getTotal(), "PENDING", "Đối soát lần thanh toán " + reference);
+                }
+                continue;
+            }
+            order.setPaymentStatus(PaymentStatus.PAID);
+            order.setUpdatedAt(LocalDateTime.now());
+            record(order, "PAYMENT", order.getTotal(), "SUCCESS", reference);
+            if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.RETURN_REFUND) {
+                recordRefund(order);
             } else {
-                // Nếu thanh toán thất bại, giữ trạng thái UNPAID để người dùng có thể thanh toán lại hoặc hủy
-                order.setUpdatedAt(LocalDateTime.now());
-                orderRepository.save(order);
+                publish(order, true);
             }
         }
+    }
+
+    @Override
+    @Transactional
+    public Order retryVnpayPayment(Long userId, Long orderId) {
+        String previous = orderRepository.findPaymentReference(orderId, userId).orElse(null);
+        Order order = previous == null ? requireBuyer(lockOrder(orderId), userId)
+                : paymentGroup(userId, previous).stream().filter(candidate -> candidate.getId().equals(orderId))
+                    .findFirst().orElseThrow(() -> new NotFoundException("Không tìm thấy giao dịch VNPay"));
+        if (order.getPaymentMethod() != PaymentMethod.VNPAY || order.getPaymentStatus() != PaymentStatus.UNPAID
+                || order.getStatus() != OrderStatus.NEW) {
+            throw new BusinessException("Đơn hàng này không thể thanh toán lại");
+        }
+        if (previous != null && transactionRepository.findByTypeAndNoteOrderByOrderId(PAYMENT_ATTEMPT, previous).isEmpty()) {
+            for (Order original : paymentGroup(userId, previous)) {
+                record(original, PAYMENT_ATTEMPT, original.getTotal(), "PENDING", previous);
+            }
+        }
+        String reference = paymentReference();
+        order.setVnpTxnRef(reference);
+        record(order, PAYMENT_ATTEMPT, order.getTotal(), "PENDING", reference);
+        order.setUpdatedAt(LocalDateTime.now());
+        return order;
+    }
+
+    private List<Order> paymentGroup(Long userId, String reference) {
+        if (reference == null || reference.isBlank() || reference.length() > 100) {
+            throw new NotFoundException("Không tìm thấy giao dịch VNPay");
+        }
+        List<Transaction> attempts = transactionRepository.findByTypeAndNoteOrderByOrderId(PAYMENT_ATTEMPT, reference);
+        List<Order> orders = attempts.isEmpty() ? orderRepository.lockByPaymentReference(reference)
+                : attempts.stream().map(attempt -> lockOrder(attempt.getOrder().getId())).toList();
+        if (orders.isEmpty() || orders.stream().anyMatch(order -> order.getPaymentMethod() != PaymentMethod.VNPAY
+                || !order.getUser().getId().equals(userId))) {
+            throw new NotFoundException("Không tìm thấy giao dịch VNPay");
+        }
+        return orders;
+    }
+
+    private Order lockOrder(Long orderId) {
+        return orderRepository.lockById(orderId).orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
+    }
+
+    private Order requireBuyer(Order order, Long userId) {
+        if (!order.getUser().getId().equals(userId)) throw new NotFoundException("Không tìm thấy đơn hàng");
+        return order;
+    }
+
+    private void publish(Order order, boolean newOrder) {
+        events.publishEvent(new OrderChanged(order.getId(), order.getStore().getId(), order.getUser().getId(),
+                order.getStore().getOwner().getId(), order.getStatus(), newOrder));
+    }
+
+    private String paymentReference() {
+        return "CC" + UUID.randomUUID().toString().replace("-", "");
+    }
+
+    private BigDecimal percentOf(BigDecimal amount, BigDecimal rate) {
+        return amount.multiply(rate).movePointLeft(2).setScale(0, RoundingMode.FLOOR);
+    }
+
+    private String cleanNote(String note) {
+        if (note == null || note.isBlank()) return null;
+        if (note.strip().length() > 500) throw new BusinessException("Lý do tối đa 500 ký tự");
+        return note.strip();
     }
 
     @Override
@@ -264,8 +438,8 @@ public class OrderServiceImpl implements OrderService {
         if (v.getStartAt() != null && now.isBefore(v.getStartAt())) return Optional.empty();
         if (v.getEndAt() != null && now.isAfter(v.getEndAt())) return Optional.empty();
         if (v.getMinOrder() != null && subtotal.compareTo(v.getMinOrder()) < 0) return Optional.empty();
-        if (v.getScope() == VoucherScope.SHOP && v.getStore() != null
-                && !v.getStore().getId().equals(storeId)) {
+        if (v.getScope() == VoucherScope.SHOP && (v.getStore() == null
+                || !v.getStore().getId().equals(storeId))) {
             return Optional.empty();
         }
         return Optional.of(v);

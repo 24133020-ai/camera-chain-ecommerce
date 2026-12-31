@@ -3,6 +3,8 @@
 <head><title>Cửa hàng - Camera Chain</title></head>
 <body>
 <div layout:fragment="content">
+    <a class="btn btn-sm btn-outline-dark mb-2" th:if="${currentUser != null and currentUser.id != store.owner.id}"
+       th:href="@{/messages/shop/{id}(id=${store.id})}">Chat ngay với cửa hàng</a>
 <div class="card mb-4">
     <img class="card-img-top store-cover-lg" th:src="@{${store.coverOrDefault}}" alt="">
     <div class="card-body d-flex flex-wrap align-items-center gap-3">
@@ -14,6 +16,11 @@
             <a class="small" th:href="@{/users/{id}(id=${store.owner.id})}" th:text="'Chủ shop: ' + ${store.owner.fullName}"></a>
         </div>
         <button type="button" class="btn btn-outline-dark" th:if="${currentUser != null}" th:classappend="${following} ? 'active'" th:data-toggle-url="@{/api/user/follows/{id}(id=${store.id})}"><i class="bi bi-bell"></i> Theo dõi</button>
+    </div>
+</div>
+<div th:unless="${store.featuredImageUrls.isEmpty()}" class="row row-cols-2 row-cols-md-3 g-3 mb-4">
+    <div class="col" th:each="image : ${store.featuredImageUrls}">
+        <img class="img-fluid rounded" loading="lazy" th:src="@{${image}}" alt="Ảnh nổi bật của cửa hàng">
     </div>
 </div>
 <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3"><th:block th:each="p : ${result.content}"><div th:replace="~{fragments/common :: card(${p})}"></div></th:block></div>

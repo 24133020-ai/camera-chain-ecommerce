@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/dashboard-layout}">
+<head><title>Chi tiết đơn hàng - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+    <div th:replace="~{vendor/fragments :: navigation}"></div>
+    <h1 class="h3 mb-3">Chi tiết đơn hàng</h1>
+    <div class="row g-3">
+        <div class="col-lg-7"><div class="card card-body">
+            <h2 class="h5" th:text="'Đơn #' + ${order.id}"></h2>
+            <p class="mb-1" th:text="${order.recipientName + ' · ' + order.recipientPhone}"></p>
+            <p th:text="${order.shippingAddress}"></p>
+            <ul class="list-group list-group-flush">
+                <li class="list-group-item px-0" th:each="line : ${order.items}" th:text="${line.product.name + ' × ' + line.quantity}"></li>
+            </ul>
+            <strong th:text="'Tổng: ' + ${order.total} + ' ₫'"></strong>
+        </div></div>
+        <div class="col-lg-5"><div class="card card-body">
+            <h2 class="h5" th:text="${order.status + ' · ' + order.paymentStatus}"></h2>
+            <form th:if="${order.status.name() == 'NEW' and (order.paymentMethod.name() == 'COD' or order.paymentStatus.name() == 'PAID')}" method="post"
+                  th:action="@{/vendor/orders/{id}/confirm(id=${order.id},storeId=${shop.id})}">
+                <button class="btn btn-accent">Xác nhận đơn</button>
+            </form>
+            <form th:if="${order.status.name() == 'NEW' or order.status.name() == 'CONFIRMED'}" method="post" class="mt-3"
+                  th:action="@{/vendor/orders/{id}/cancel(id=${order.id},storeId=${shop.id})}">
+                <label class="form-label">Lý do hủy<input name="note" required maxlength="500" class="form-control"></label>
+                <button class="btn btn-outline-danger">Hủy đơn</button>
+            </form>
+            <p class="mt-3 mb-0" th:if="${assignment != null}" th:text="'Shipper: ' + ${assignment.shipper.fullName}"></p>
+            <form th:if="${order.status.name() == 'CONFIRMED'}" method="post" class="mt-3"
+                  th:action="@{/vendor/orders/{id}/assign(id=${order.id},storeId=${shop.id})}">
+                <label class="form-label">Shipper<select class="form-select" name="shipperId" required>
+                    <option value="">Chọn tài khoản</option>
+                    <option th:each="shipper : ${shippers}" th:value="${shipper.id}" th:text="${shipper.fullName}"
+                            th:selected="${assignment != null and assignment.shipper.id == shipper.id}"></option>
+                </select></label>
+                <button class="btn btn-outline-dark">Phân công</button>
+            </form>
+            <p class="mt-3" th:if="${order.returnReason != null}" th:text="${order.returnReason}"></p>
+            <a th:if="${order.returnImageUrl != null}" th:href="@{${order.returnImageUrl}}">Xem ảnh trả hàng</a>
+            <form th:if="${order.status.name() == 'RETURN_REFUND' and order.paymentStatus.name() == 'PAID'}" method="post" class="d-flex gap-2"
+                  th:action="@{/vendor/orders/{id}/return(id=${order.id},storeId=${shop.id})}">
+                <button class="btn btn-accent" name="accept" value="true">Duyệt trả hàng</button>
+                <button class="btn btn-outline-secondary" name="accept" value="false">Từ chối</button>
+            </form>
+        </div></div>
+    </div>
+</div>
+</body>
+</html>

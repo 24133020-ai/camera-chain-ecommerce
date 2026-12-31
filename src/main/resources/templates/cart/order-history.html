@@ -44,9 +44,7 @@
                     Tổng cộng: <strong class="fs-5 accent" th:text="${#numbers.formatDecimal(o.total,1,'POINT',0,'COMMA')} + ' ₫'"></strong>
                 </div>
                 <div class="d-flex gap-2">
-                    <a class="btn btn-sm btn-accent"
-                       th:if="${o.paymentMethod.name() != 'COD' and o.paymentStatus.name() == 'UNPAID' and o.status.name() == 'NEW'}"
-                       th:href="@{/user/orders/{id}/pay(id=${o.id})}">Thanh toán lại</a>
+                    <form method="post" th:if="${o.paymentMethod.name() != 'COD' and o.paymentStatus.name() == 'UNPAID' and o.status.name() == 'NEW'}" th:action="@{/user/orders/{id}/pay(id=${o.id})}"><button class="btn btn-sm btn-accent">Thanh toán lại</button></form>
                     <a class="btn btn-sm btn-outline-dark" th:href="@{/user/orders/{id}(id=${o.id})}">Xem chi tiết</a>
                     <form th:if="${o.status.name() == 'NEW' or o.status.name() == 'CONFIRMED'}"
                           th:action="@{/user/orders/{id}/cancel(id=${o.id})}" method="post">

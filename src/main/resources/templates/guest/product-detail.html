@@ -37,6 +37,11 @@
         <div class="d-flex flex-wrap gap-2 mt-3" th:if="${product.stock > 0}">
             <form th:if="${currentUser != null}" th:action="@{/cart/add}" method="post" class="d-flex gap-2 align-items-center">
                 <input type="hidden" name="productId" th:value="${product.id}">
+                <select name="styleValueId" aria-label="Phiên bản" class="form-select" th:if="${!product.styleValues.isEmpty()}">
+                    <option value="">Phiên bản mặc định</option>
+                    <option th:each="v : ${product.styleValues}" th:if="${!v.deleted and !v.style.deleted}"
+                            th:value="${v.id}" th:text="${v.style.name + ': ' + v.valueName}"></option>
+                </select>
                 <input type="number" name="quantity" value="1" min="1" th:max="${product.stock}" class="form-control" style="width:76px">
                 <button type="submit" class="btn btn-accent"><i class="bi bi-cart-plus"></i> Thêm vào giỏ</button>
             </form>
@@ -53,7 +58,8 @@
                 <div class="small text-muted" th:text="${#numbers.formatDecimal(product.store.ratingAvg,1,1)} + ' sao'"></div>
             </div>
             <a class="btn btn-sm btn-outline-dark" th:href="@{/stores/{id}(id=${product.store.id})}">Xem shop</a>
-            <!-- TV3: nút "Chat ngay" (product.store.id) -->
+            <a class="btn btn-sm btn-outline-dark" th:if="${currentUser != null and currentUser.id != product.store.owner.id}"
+               th:href="@{/messages/shop/{id}(id=${product.store.id})}">Chat ngay</a>
         </div></div>
     </div>
 </div>

@@ -65,6 +65,12 @@ public class Order {
     @Column(length = 100)
     private String vnpTxnRef;
 
+    @Column(length = 500)
+    private String returnReason;
+
+    @Column(length = 500)
+    private String returnImageUrl;
+
     private LocalDateTime createdAt = LocalDateTime.now();
 
     private LocalDateTime updatedAt = LocalDateTime.now();
@@ -104,6 +110,10 @@ public class Order {
     public void setPaymentStatus(PaymentStatus paymentStatus) { this.paymentStatus = paymentStatus; }
     public String getVnpTxnRef() { return vnpTxnRef; }
     public void setVnpTxnRef(String vnpTxnRef) { this.vnpTxnRef = vnpTxnRef; }
+    public String getReturnReason() { return returnReason; }
+    public void setReturnReason(String returnReason) { this.returnReason = returnReason; }
+    public String getReturnImageUrl() { return returnImageUrl; }
+    public void setReturnImageUrl(String returnImageUrl) { this.returnImageUrl = returnImageUrl; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/dashboard-layout}">
+<head><title>Hồ sơ cửa hàng - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+    <div th:replace="~{vendor/fragments :: navigation}"></div>
+    <h1 class="h3 mb-3">Hồ sơ cửa hàng</h1>
+    <form method="post" enctype="multipart/form-data" th:action="@{/vendor/stores/{id}(id=${shop.id})}" class="card card-body d-grid gap-2">
+        <label class="form-label">Tên cửa hàng<input name="name" class="form-control" maxlength="150" required th:value="${shop.name}"></label>
+        <label class="form-label">Giới thiệu<textarea name="bio" class="form-control" maxlength="1000" rows="3" th:text="${shop.bio}"></textarea></label>
+        <label class="form-label">Ảnh đại diện<input type="file" name="avatar" class="form-control" accept="image/*"></label>
+        <label class="form-label">Ảnh bìa<input type="file" name="cover" class="form-control" accept="image/*"></label>
+        <label class="form-label">Ảnh nổi bật (tối đa 6)<input type="file" name="featuredImages" class="form-control" accept="image/*" multiple></label>
+        <div class="d-flex gap-2 flex-wrap" th:unless="${shop.featuredImageUrls.isEmpty()}">
+            <img width="96" th:each="image : ${shop.featuredImageUrls}" class="rounded object-fit-cover"
+                 th:src="@{${image}}" alt="Ảnh nổi bật hiện tại">
+            <label class="form-check align-self-center"><input type="checkbox" name="clearFeaturedImages" value="true" class="form-check-input"> Gỡ ảnh hiện tại</label>
+        </div>
+        <label class="form-check"><input type="checkbox" name="open" value="true" class="form-check-input" th:checked="${shop.open}"> Mở cửa</label>
+        <button class="btn btn-accent">Lưu hồ sơ</button>
+    </form>
+</div>
+</body>
+</html>

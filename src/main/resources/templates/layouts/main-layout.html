@@ -29,7 +29,9 @@
                 <li class="nav-item" th:if="${currentUser != null}">
                     <a class="nav-link" th:href="@{/cart}" title="Giỏ hàng"><i class="bi bi-cart3 fs-5"></i></a>
                 </li>
-                <!-- TV3: thêm chuông Thông báo tại đây -->
+                <li class="nav-item dropdown me-2" th:if="${currentUser != null}">
+                    <th:block th:replace="~{fragments/realtime :: bell}"></th:block>
+                </li>
                 <li class="nav-item dropdown" th:if="${currentUser != null}">
                     <a class="nav-link dropdown-toggle d-flex align-items-center gap-2" href="#" data-bs-toggle="dropdown">
                         <img class="avatar-sm" th:src="@{${currentUser.avatarOrDefault}}" alt="">
@@ -42,6 +44,7 @@
                         <li><a class="dropdown-item" th:href="@{/user/favorites}">Yêu thích</a></li>
                         <li><a class="dropdown-item" th:href="@{/user/viewed}">Đã xem</a></li>
                         <li><a class="dropdown-item" th:href="@{/user/password}">Đổi mật khẩu</a></li>
+                        <li th:if="${currentUser.roleName == 'USER'}"><a class="dropdown-item" th:href="@{/vendor/register}">Đăng ký cửa hàng</a></li>
                         <li th:if="${currentUser.roleName == 'VENDOR'}"><a class="dropdown-item" th:href="@{/vendor}">Kênh người bán</a></li>
                         <li th:if="${currentUser.roleName == 'MANAGER'}"><a class="dropdown-item" th:href="@{/manager}">Quản lý vận hành</a></li>
                         <li th:if="${currentUser.roleName == 'ADMIN'}"><a class="dropdown-item" th:href="@{/admin}">Quản trị</a></li>
@@ -83,5 +86,6 @@
 </footer>
 <script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
 <script th:src="@{/js/app.js}"></script>
+<th:block th:if="${currentUser != null}"><th:block th:replace="~{fragments/realtime :: scripts}"></th:block></th:block>
 </body>
 </html>

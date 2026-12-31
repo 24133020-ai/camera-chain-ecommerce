@@ -1,0 +1,33 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="bell">
+    <button type="button" id="notification-bell" class="btn btn-sm btn-outline-light position-relative"
+            data-bs-toggle="dropdown" aria-expanded="false" aria-label="Thông báo">
+        <i class="bi bi-bell" aria-hidden="true"></i>
+        <span id="notification-count" class="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-danger" hidden></span>
+    </button>
+    <div class="dropdown-menu dropdown-menu-end p-2" style="width:min(22rem, 85vw)" aria-labelledby="notification-bell">
+        <div class="d-flex justify-content-between align-items-center px-2">
+            <strong>Thông báo</strong>
+            <button type="button" id="notification-read" class="btn btn-sm btn-link">Đánh dấu đã đọc</button>
+        </div>
+        <div id="notification-list" class="list-group list-group-flush overflow-auto" style="max-height:45vh"></div>
+    </div>
+</th:block>
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="scripts">
+    <div id="notification-toast-area" class="toast-container position-fixed bottom-0 end-0 p-3" aria-live="polite"></div>
+    <script defer src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.1.1/bundles/stomp.umd.min.js"></script>
+    <script defer th:src="@{/js/realtime.js}"></script>
+</th:block>
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="chat">
+    <section id="camera-chat" class="card card-body" th:data-store="${shop.id}" th:data-buyer="${buyerId}" th:data-viewer="${viewerId}">
+        <div id="chat-messages" class="overflow-auto mb-3" style="height:20rem" role="log" aria-label="Lịch sử tin nhắn"></div>
+        <form id="chat-form">
+            <label class="form-label d-block" for="chat-content">Tin nhắn</label>
+            <div class="input-group">
+                <textarea id="chat-content" class="form-control" rows="2" maxlength="2000" required></textarea>
+                <button class="btn btn-accent" type="submit">Gửi</button>
+            </div>
+            <p id="chat-status" class="small text-muted mt-2 mb-0" role="status"></p>
+        </form>
+    </section>
+</th:block>

@@ -53,3 +53,10 @@ chat_messages ChatMessage, notifications Notification, gear_builds GearBuild, ge
 ## Git
 main (chỉ TV1 merge), develop, feat/tv<số>-<chức-năng>. Commit: feat|fix|ui|refactor|docs(module): mô tả
 pom.xml, application.yml, SecurityConfig, main-layout chỉ TV1 sửa.
+
+## Điểm tích hợp TV3 và TV4
+- Thay đổi trạng thái giao hàng hoặc hủy qua `OrderService.changeStatus(orderId, next, note)` trong giao dịch. Bên gọi phải kiểm tra quyền với đơn hàng và phân công Shipper trước khi gọi.
+- Cửa hàng và sản phẩm mới ở trạng thái `PENDING`. TV4 duyệt bằng `StoreStatus.APPROVED` và `ProductStatus.APPROVED`.
+- Rút tiền đã giữ số dư khi tạo giao dịch `WITHDRAW/PENDING`. Khi từ chối, cập nhật `REJECTED` và hoàn đúng số tiền một lần trong cùng giao dịch. Khi duyệt, đặt `SUCCESS` sau đối soát.
+- Trạng thái `REFUNDED` thuộc sổ nội bộ. Giao dịch `REFUND/PENDING` cần đối soát trước khi ghi nhận tiền đã hoàn qua cổng thanh toán.
+- Chạy kiểm thử SQL Server với `CAMERA_CHAIN_TEST_DB_PASSWORD` trỏ tới database riêng `CameraChainTest` trên cổng 1433. Profile test tạo và dọn bảng trong database này.

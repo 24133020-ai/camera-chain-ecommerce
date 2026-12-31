@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main-layout}">
+<head><title>Camera Gear Builder - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <h1 class="h3 mb-0"><i class="bi bi-tools accent"></i> Camera Gear Builder 2D</h1>
+            <p class="text-muted mb-0">Chọn cấu hình máy ảnh & kiểm tra tương thích ngàm, cảm biến, filter, flash, pin/thẻ nhớ tức thì.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a class="btn btn-outline-dark btn-sm" th:if="${savedBuilds != null and !savedBuilds.isEmpty()}" href="#savedBuilds">
+                <i class="bi bi-bookmark-fill accent"></i> Cấu hình đã lưu (<span th:text="${savedBuilds.size()}"></span>)
+            </a>
+            <a class="btn btn-outline-dark btn-sm" th:href="@{/gear-builder}"><i class="bi bi-arrow-clockwise"></i> Làm mới cấu hình</a>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Cột trái (70%): Chọn từng thiết bị -->
+        <div class="col-lg-8">
+            <form method="get" th:action="@{/gear-builder}" id="gearForm" class="d-flex flex-column gap-3">
+                <div class="card card-body">
+                    <label class="form-label fw-semibold"><i class="bi bi-camera accent"></i> 1. Thân máy (Body)</label>
+                    <select class="form-select" name="bodyId" onchange="this.form.submit()">
+                        <option value="">-- Chọn thân máy --</option>
+                        <option th:each="s : ${bodies}" th:value="${s.product.id}" th:selected="${req.bodyId == s.product.id}"
+                                th:text="${s.product.name} + ' · ' + ${s.lensMount} + ' · ' + ${s.sensorFormat} + ' (' + ${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫)'"></option>
+                    </select>
+                </div>
+
+                <div class="card card-body">
+                    <label class="form-label fw-semibold"><i class="bi bi-circle accent"></i> 2. Ống kính (Lens)</label>
+                    <select class="form-select" name="lensId" onchange="this.form.submit()">
+                        <option value="">-- Chọn ống kính --</option>
+                        <option th:each="s : ${lenses}" th:value="${s.product.id}" th:selected="${req.lensId == s.product.id}"
+                                th:text="${s.product.name} + ' · ' + ${s.lensMount} + ' · ' + ${s.sensorFormat} + ' (' + ${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫)'"></option>
+                    </select>
+                </div>
+
+                <div class="card card-body">
+                    <label class="form-label fw-semibold"><i class="bi bi-plug accent"></i> 3. Ngàm chuyển (Mount Adapter - nếu lệch ngàm)</label>
+                    <select class="form-select" name="adapterId" onchange="this.form.submit()">
+                        <option value="">-- Không dùng ngàm chuyển --</option>
+                        <option th:each="s : ${adapters}" th:value="${s.product.id}" th:selected="${req.adapterId == s.product.id}"
+                                th:text="${s.product.name} + ' (' + ${s.lensMount} + ' → ' + ${s.targetMount} + ') - ' + ${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫'"></option>
+                    </select>
+                </div>
+
+                <div class="card card-body">
+                    <label class="form-label fw-semibold"><i class="bi bi-lightning accent"></i> 4. Đèn Flash</label>
+                    <select class="form-select" name="flashId" onchange="this.form.submit()">
+                        <option value="">-- Không chọn đèn Flash --</option>
+                        <option th:each="s : ${flashes}" th:value="${s.product.id}" th:selected="${req.flashId == s.product.id}"
+                                th:text="${s.product.name} + ' · Chân ' + ${s.hotShoeType} + ' (' + ${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫)'"></option>
+                    </select>
+                </div>
+
+                <div class="card card-body">
+                    <label class="form-label fw-semibold"><i class="bi bi-vinyl accent"></i> 5. Kính lọc (Filter)</label>
+                    <select class="form-select" name="filterId" onchange="this.form.submit()">
+                        <option value="">-- Không chọn Filter --</option>
+                        <option th:each="s : ${filters}" th:value="${s.product.id}" th:selected="${req.filterId == s.product.id}"
+                                th:text="${s.product.name} + ' · Ø' + ${s.filterThreadMm} + 'mm (' + ${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫)'"></option>
+                    </select>
+                </div>
+
+                <div class="card card-body">
+                    <label class="form-label fw-semibold"><i class="bi bi-sd-card accent"></i> 6. Phụ kiện (Pin / Thẻ nhớ)</label>
+                    <select class="form-select" name="accessoryId" onchange="this.form.submit()">
+                        <option value="">-- Không chọn phụ kiện --</option>
+                        <option th:each="s : ${accessories}" th:value="${s.product.id}" th:selected="${req.accessoryId == s.product.id}"
+                                th:text="${s.product.name} + ' (' + ${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫)'"></option>
+                    </select>
+                </div>
+            </form>
+
+            <!-- Cấu hình đã lưu -->
+            <div class="card card-body mt-4" id="savedBuilds" th:if="${savedBuilds != null}">
+                <h2 class="h5 mb-3"><i class="bi bi-bookmark-fill accent"></i> Cấu hình Gear đã lưu của bạn</h2>
+                <p class="text-muted small mb-0" th:if="${savedBuilds.isEmpty()}">Bạn chưa lưu cấu hình nào. Chọn thiết bị ở trên, đặt tên ở cột bên phải rồi bấm <strong>Lưu</strong>.</p>
+                <div class="list-group list-group-flush" th:unless="${savedBuilds.isEmpty()}">
+                    <div class="list-group-item px-0 d-flex flex-wrap justify-content-between align-items-center gap-2" th:each="b : ${savedBuilds}">
+                        <div>
+                            <div class="fw-semibold" th:text="${b.name}"></div>
+                            <small class="text-muted" th:text="${b.items.size()} + ' thiết bị · ' + ${b.totalWeight} + 'g · ' + ${#temporals.format(b.createdAt,'dd/MM/yyyy HH:mm')}"></small>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-bold accent" th:text="${#numbers.formatDecimal(b.totalPrice,1,'POINT',0,'COMMA')} + ' ₫'"></span>
+                            <a class="btn btn-sm btn-outline-dark" th:href="@{/gear-builder/load/{id}(id=${b.id})}">
+                                <i class="bi bi-box-arrow-in-up-left"></i> Mở lại
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cột phải (30%, sticky): Bảng chẩn đoán tương thích -->
+        <div class="col-lg-4">
+            <div class="card card-body sticky-top z-1" style="top:80px">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h2 class="h5 mb-0">Chẩn đoán tương thích</h2>
+                    <span class="badge fs-6"
+                          th:classappend="${result.overallStatus == 'OK'} ? 'text-bg-success' : (${result.overallStatus == 'WARNING'} ? 'text-bg-warning' : 'text-bg-danger')"
+                          th:text="${result.score} + '/100'"></span>
+                </div>
+
+                <div class="border rounded bg-light p-3 mb-3">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>Tổng ngân sách:</span>
+                        <strong class="accent" th:text="${#numbers.formatDecimal(result.totalPrice,1,'POINT',0,'COMMA')} + ' ₫'"></strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>Tổng trọng lượng:</span>
+                        <strong th:text="${result.totalWeightGram} + ' g'"></strong>
+                    </div>
+                </div>
+
+                <div class="small text-muted mb-3" th:text="${result.purposeSummary}"></div>
+
+                <div class="alert py-2 px-3 small mb-2" th:each="issue : ${result.issues}"
+                     th:classappend="${issue.level == 'OK'} ? 'alert-success' : (${issue.level == 'WARNING'} ? 'alert-warning' : 'alert-danger')">
+                    <strong th:text="${issue.category} + ': '"></strong>
+                    <span th:text="${issue.message}"></span>
+                    <div class="mt-1" th:if="${issue.suggestedProductId != null}">
+                        <a class="btn btn-sm btn-dark" th:if="${issue.category == 'Ngàm ống kính'}"
+                           th:href="@{/gear-builder(bodyId=${req.bodyId},lensId=${req.lensId},adapterId=${issue.suggestedProductId},flashId=${req.flashId},filterId=${req.filterId},accessoryId=${req.accessoryId})}">
+                            + Thêm ngàm chuyển này
+                        </a>
+                        <a class="btn btn-sm btn-dark" th:if="${issue.category == 'Đường kính Filter'}"
+                           th:href="@{/gear-builder(bodyId=${req.bodyId},lensId=${req.lensId},adapterId=${req.adapterId},flashId=${req.flashId},filterId=${issue.suggestedProductId},accessoryId=${req.accessoryId})}">
+                            Đổi sang Filter phù hợp
+                        </a>
+                    </div>
+                </div>
+
+                <ul class="small ps-3 mb-3" th:if="${!result.recommendations.isEmpty()}">
+                    <li th:each="rec : ${result.recommendations}" th:text="${rec}"></li>
+                </ul>
+
+                <!-- 1-click thêm cả bộ vào giỏ -->
+                <form th:action="@{/gear-builder/add-to-cart}" method="post" class="mb-2" id="addAllGearForm"
+                      th:data-status="${result.overallStatus}"
+                      th:data-score="${result.score}">
+                    <input type="hidden" name="bodyId" th:value="${req.bodyId}">
+                    <input type="hidden" name="lensId" th:value="${req.lensId}">
+                    <input type="hidden" name="adapterId" th:value="${req.adapterId}">
+                    <input type="hidden" name="flashId" th:value="${req.flashId}">
+                    <input type="hidden" name="filterId" th:value="${req.filterId}">
+                    <input type="hidden" name="accessoryId" th:value="${req.accessoryId}">
+                    <button class="btn btn-accent w-100" type="submit"><i class="bi bi-cart-plus"></i> Thêm cả bộ vào Giỏ hàng</button>
+                </form>
+                <script>
+                    document.getElementById('addAllGearForm')?.addEventListener('submit', function (e) {
+                        const status = this.dataset.status;
+                        const score = this.dataset.score;
+                        if (status === 'ERROR') {
+                            if (!confirm('CẢNH BÁO KHÔNG TƯƠNG THÍCH (Điểm: ' + score + '/100)\n\nBộ Gear bạn chọn đang có lỗi không tương thích (xem các ô màu đỏ bên trên). Bạn vẫn muốn thêm cả bộ vào giỏ hàng?')) {
+                                e.preventDefault();
+                            }
+                        } else if (status === 'WARNING') {
+                            if (!confirm('LƯU Ý TƯƠNG THÍCH (Điểm: ' + score + '/100)\n\nBộ Gear có một số cảnh báo hạn chế (xem các ô màu vàng bên trên). Bạn vẫn muốn thêm cả bộ vào giỏ hàng?')) {
+                                e.preventDefault();
+                            }
+                        }
+                    });
+                </script>
+
+                <!-- Lưu cấu hình -->
+                <form th:action="@{/gear-builder/save}" method="post" class="input-group input-group-sm">
+                    <input type="hidden" name="bodyId" th:value="${req.bodyId}">
+                    <input type="hidden" name="lensId" th:value="${req.lensId}">
+                    <input type="hidden" name="adapterId" th:value="${req.adapterId}">
+                    <input type="hidden" name="flashId" th:value="${req.flashId}">
+                    <input type="hidden" name="filterId" th:value="${req.filterId}">
+                    <input type="hidden" name="accessoryId" th:value="${req.accessoryId}">
+                    <input type="text" name="name" class="form-control" placeholder="Tên cấu hình (vd: Du lịch)...">
+                    <button class="btn btn-outline-dark" type="submit"><i class="bi bi-bookmark"></i> Lưu</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

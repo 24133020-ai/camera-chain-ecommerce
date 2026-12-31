@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main-layout}">
+<head><title>Đơn hàng của tôi - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+    <h1 class="h3 mb-3"><i class="bi bi-box-seam accent"></i> Lịch sử mua hàng</h1>
+
+    <ul class="nav nav-pills mb-3 flex-wrap gap-1">
+        <li class="nav-item">
+            <a class="nav-link" th:classappend="${selectedStatus == null} ? 'active bg-dark'" th:href="@{/user/orders}">Tất cả</a>
+        </li>
+        <li class="nav-item" th:each="st : ${statuses}">
+            <a class="nav-link" th:classappend="${selectedStatus == st} ? 'active bg-dark'"
+               th:href="@{/user/orders(status=${st.name()})}" th:text="${#strings.replace(st.name(), '_', ' ')}"></a>
+        </li>
+    </ul>
+
+    <div class="card card-body text-center py-5 text-muted" th:if="${orders.isEmpty()}">
+        Chưa có đơn hàng nào ở trạng thái này.
+    </div>
+
+    <div class="card mb-3" th:each="o : ${orders}">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <strong th:text="'Đơn #' + ${o.id}"></strong> ·
+                <span class="text-muted" th:text="${o.store.name}"></span> ·
+                <small class="text-muted" th:text="${#temporals.format(o.createdAt,'dd/MM/yyyy HH:mm')}"></small>
+            </div>
+            <div class="d-flex gap-2">
+                <span class="badge text-bg-secondary" th:text="${o.paymentMethod} + ' · ' + ${o.paymentStatus}"></span>
+                <span class="badge text-bg-warning" th:text="${#strings.replace(o.status.name(), '_', ' ')}"></span>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center border-bottom py-2" th:each="oi : ${o.items}">
+                <div>
+                    <a class="fw-semibold text-decoration-none text-dark" th:href="@{/products/{id}(id=${oi.product.id})}" th:text="${oi.product.name}"></a>
+                    <span class="text-muted small" th:text="' × ' + ${oi.quantity}"></span>
+                </div>
+                <span th:text="${#numbers.formatDecimal(oi.price * oi.quantity,1,'POINT',0,'COMMA')} + ' ₫'"></span>
+            </div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 gap-2">
+                <div>
+                    Tổng cộng: <strong class="fs-5 accent" th:text="${#numbers.formatDecimal(o.total,1,'POINT',0,'COMMA')} + ' ₫'"></strong>
+                </div>
+                <div class="d-flex gap-2">
+                    <a class="btn btn-sm btn-accent"
+                       th:if="${o.paymentMethod.name() != 'COD' and o.paymentStatus.name() == 'UNPAID' and o.status.name() == 'NEW'}"
+                       th:href="@{/user/orders/{id}/pay(id=${o.id})}">Thanh toán lại</a>
+                    <a class="btn btn-sm btn-outline-dark" th:href="@{/user/orders/{id}(id=${o.id})}">Xem chi tiết</a>
+                    <form th:if="${o.status.name() == 'NEW' or o.status.name() == 'CONFIRMED'}"
+                          th:action="@{/user/orders/{id}/cancel(id=${o.id})}" method="post">
+                        <button class="btn btn-sm btn-outline-danger" onclick="return confirm('Bạn chắc chắn muốn hủy đơn này?')">Hủy đơn</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

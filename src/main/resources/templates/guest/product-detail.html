@@ -34,7 +34,18 @@
         </div>
         <button type="button" class="btn btn-outline-danger" th:if="${currentUser != null}" th:classappend="${favorite} ? 'active'" th:data-toggle-url="@{/api/user/favorites/{id}(id=${product.id})}"><i class="bi bi-heart"></i> Yêu thích</button>
         <a class="btn btn-outline-danger" th:if="${currentUser == null}" th:href="@{/login(next='/products/' + ${product.id})}">Đăng nhập để thích</a>
-        <!-- TV2: nút "Thêm vào giỏ" và "Thử lắp trong Gear Builder" đặt tại đây (product.id) -->
+        <div class="d-flex flex-wrap gap-2 mt-3" th:if="${product.stock > 0}">
+            <form th:if="${currentUser != null}" th:action="@{/cart/add}" method="post" class="d-flex gap-2 align-items-center">
+                <input type="hidden" name="productId" th:value="${product.id}">
+                <input type="number" name="quantity" value="1" min="1" th:max="${product.stock}" class="form-control" style="width:76px">
+                <button type="submit" class="btn btn-accent"><i class="bi bi-cart-plus"></i> Thêm vào giỏ</button>
+            </form>
+            <a class="btn btn-accent" th:if="${currentUser == null}" th:href="@{/login(next='/products/' + ${product.id})}"><i class="bi bi-cart-plus"></i> Đăng nhập để thêm giỏ</a>
+            <a class="btn btn-outline-dark" th:if="${product.spec != null}"
+               th:href="@{/gear-builder(bodyId=${product.spec.componentType.name() == 'BODY'} ? ${product.id} : null, lensId=${product.spec.componentType.name() == 'LENS'} ? ${product.id} : null, adapterId=${product.spec.componentType.name() == 'ADAPTER'} ? ${product.id} : null, flashId=${product.spec.componentType.name() == 'FLASH'} ? ${product.id} : null, filterId=${product.spec.componentType.name() == 'FILTER'} ? ${product.id} : null, accessoryId=${product.spec.componentType.name() == 'ACCESSORY'} ? ${product.id} : null)}">
+                <i class="bi bi-tools"></i> Thử lắp trong Gear Builder
+            </a>
+        </div>
         <div class="card mt-4"><div class="card-body d-flex align-items-center gap-3">
             <img class="avatar-md" th:src="@{${product.store.avatarOrDefault}}" alt="">
             <div class="flex-grow-1">

@@ -1,12 +1,14 @@
 package com.camerachain.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.Formula;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 
 @Entity
+@DynamicUpdate
 @Table(name = "products")
 public class Product {
     @Id

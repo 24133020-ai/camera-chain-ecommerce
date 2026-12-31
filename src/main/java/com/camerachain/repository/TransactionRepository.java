@@ -7,4 +7,12 @@ import org.springframework.data.repository.query.Param;
 import java.util.*;
 
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
+    @Query("select t from Transaction t where t.store.id = :storeId and t.type <> 'VNPAY_ATTEMPT' order by t.id desc")
+    Page<Transaction> findWalletEntries(Long storeId, Pageable page);
+
+    List<Transaction> findByStoreIdAndTypeInAndCreatedAtGreaterThanEqualOrderByCreatedAt(
+            Long storeId, Collection<String> types, java.time.LocalDateTime since);
+    Optional<Transaction> findFirstByOrderIdAndType(Long orderId, String type);
+    List<Transaction> findByTypeAndNoteOrderByOrderId(String type, String note);
+    boolean existsByOrderIdAndTypeInAndNote(Long orderId, Collection<String> types, String note);
 }

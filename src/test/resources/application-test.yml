@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    url: jdbc:sqlserver://localhost:1433;databaseName=CameraChainTest;encrypt=true;trustServerCertificate=true
+    username: sa
+    password: ${CAMERA_CHAIN_TEST_DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  mail:
+    username: ""
+    password: ""
+app:
+  cloudinary:
+    cloud-name: ""
+    api-key: ""
+    api-secret: ""

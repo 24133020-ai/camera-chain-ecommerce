@@ -7,4 +7,5 @@ import org.springframework.data.repository.query.Param;
 import java.util.*;
 
 public interface ShipperAssignmentRepository extends JpaRepository<ShipperAssignment, Long> {
+    Optional<ShipperAssignment> findFirstByOrderIdOrderByIdDesc(Long orderId);
 }

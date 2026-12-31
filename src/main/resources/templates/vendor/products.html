@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/dashboard-layout}">
+<head><title>Sản phẩm cửa hàng - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+    <div th:replace="~{vendor/fragments :: navigation}"></div>
+    <h1 class="h3 mb-3">Sản phẩm cửa hàng</h1>
+    <a class="btn btn-accent mb-3" th:href="@{/vendor/products/edit(storeId=${shop.id})}">Thêm sản phẩm</a>
+    <p th:if="${products.empty}" class="text-muted">Cửa hàng chưa có sản phẩm.</p>
+    <div class="table-responsive"><table class="table align-middle">
+        <thead><tr><th>Sản phẩm</th><th>Giá</th><th>Tồn kho</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+        <tbody><tr th:each="entry : ${products}">
+            <td th:text="${entry.name}"></td><td th:text="${entry.currentPrice} + ' ₫'"></td>
+            <td th:text="${entry.stock}"></td><td th:text="${entry.status + (entry.active ? '' : ' · Đã ẩn')}"></td>
+            <td><div class="d-flex gap-2">
+                <a class="btn btn-sm btn-outline-dark" th:href="@{/vendor/products/edit(storeId=${shop.id},productId=${entry.id})}">Sửa</a>
+                <form method="post" th:action="@{/vendor/products/{id}/visibility(id=${entry.id},storeId=${shop.id})}">
+                    <button name="active" th:value="${!entry.active}" class="btn btn-sm btn-outline-secondary" th:text="${entry.active ? 'Ẩn' : 'Mở bán'}"></button>
+                </form>
+            </div></td>
+        </tr></tbody>
+    </table></div>
+    <nav class="d-flex gap-2" aria-label="Trang sản phẩm">
+        <a class="btn btn-sm btn-outline-secondary" th:if="${products.hasPrevious()}" th:href="@{/vendor/products(storeId=${shop.id},page=${products.number - 1})}">Trước</a>
+        <a class="btn btn-sm btn-outline-secondary" th:if="${products.hasNext()}" th:href="@{/vendor/products(storeId=${shop.id},page=${products.number + 1})}">Tiếp</a>
+    </nav>
+</div>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/dashboard-layout}">
+<head><title>Nhân viên cửa hàng - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+    <div th:replace="~{vendor/fragments :: navigation}"></div>
+    <h1 class="h3 mb-3">Nhân viên cửa hàng</h1>
+    <form method="post" th:action="@{/vendor/stores/{id}/staff(id=${shop.id})}" class="d-flex align-items-end gap-2 mb-3">
+        <label class="form-label mb-0">Email nhân viên<input type="email" name="email" maxlength="150" class="form-control" required></label>
+        <button class="btn btn-accent">Thêm</button>
+    </form>
+    <div class="list-group">
+        <div class="list-group-item d-flex justify-content-between align-items-center" th:each="member : ${staff}">
+            <div><strong th:text="${member.user.fullName}"></strong><div class="small text-muted" th:text="${member.user.email}"></div></div>
+            <form method="post" th:action="@{/vendor/stores/{id}/staff/{member}/remove(id=${shop.id},member=${member.user.id})}">
+                <button class="btn btn-sm btn-outline-danger">Gỡ</button>
+            </form>
+        </div>
+    </div>
+</div>
+</body>
+</html>

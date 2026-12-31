@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/dashboard-layout}">
+<head><title>Đăng ký cửa hàng - Camera Chain</title></head>
+<body>
+<div layout:fragment="content">
+
+    <h1 class="h3 mb-3">Đăng ký cửa hàng</h1>
+    <form method="post" enctype="multipart/form-data" th:action="@{/vendor/register}" class="card card-body d-grid gap-2">
+        <label class="form-label">Tên cửa hàng<input name="name" class="form-control" maxlength="150" required></label>
+        <label class="form-label">Giới thiệu<textarea name="bio" class="form-control" maxlength="1000" rows="3"></textarea></label>
+        <label class="form-label">Ảnh đại diện<input type="file" name="avatar" class="form-control" accept="image/*"></label>
+        <label class="form-label">Ảnh bìa<input type="file" name="cover" class="form-control" accept="image/*"></label>
+        <label class="form-label">Ảnh nổi bật (tối đa 6)<input type="file" name="featuredImages" class="form-control" accept="image/*" multiple></label>
+        <label class="form-label">Gói hoa hồng
+            <select name="commissionId" class="form-select" required>
+                <option value="">Chọn gói</option>
+                <option th:each="option : ${commissions}" th:value="${option.id}"
+                        th:text="${option.name + ' · ' + option.ratePercent + '%'}"></option>
+            </select>
+        </label>
+        <button class="btn btn-accent justify-self-start" th:disabled="${commissions.isEmpty()}">Gửi đăng ký</button>
+    </form>
+</div>
+</body>
+</html>

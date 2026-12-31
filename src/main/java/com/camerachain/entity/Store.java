@@ -76,6 +76,9 @@ public class Store {
     public void setCoverUrl(String coverUrl) { this.coverUrl = coverUrl; }
     public String getFeaturedImages() { return featuredImages; }
     public void setFeaturedImages(String featuredImages) { this.featuredImages = featuredImages; }
+    public List<String> getFeaturedImageUrls() {
+        return featuredImages == null ? List.of() : featuredImages.lines().filter(url -> !url.isBlank()).toList();
+    }
     public boolean isOpen() { return open; }
     public void setOpen(boolean open) { this.open = open; }
     public StoreStatus getStatus() { return status; }

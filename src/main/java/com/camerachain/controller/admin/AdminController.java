@@ -29,6 +29,7 @@ public class AdminController {
     public String users(@RequestParam(required = false) String keyword, Model model) {
         model.addAttribute("users", adminService.listUsers(keyword));
         model.addAttribute("userLevels", adminService.listUserLevels());
+        model.addAttribute("roles", adminService.listRoles());
         model.addAttribute("keyword", keyword);
         return "admin/users";
     }
@@ -44,6 +45,13 @@ public class AdminController {
     public String updateUserLevel(@PathVariable Long id, @RequestParam Long levelId, RedirectAttributes ra) {
         adminService.updateUserLevel(id, levelId);
         ra.addFlashAttribute("success", "Đã cập nhật cấp độ người dùng.");
+        return "redirect:/admin/users";
+    }
+
+    @PostMapping("/users/{id}/role")
+    public String updateUserRole(@PathVariable Long id, @RequestParam Long roleId, RedirectAttributes ra) {
+        adminService.updateUserRole(id, roleId);
+        ra.addFlashAttribute("success", "Đã cập nhật vai trò người dùng.");
         return "redirect:/admin/users";
     }
 
@@ -98,6 +106,14 @@ public class AdminController {
         return "redirect:/admin/categories";
     }
 
+    @PostMapping("/categories/{id}/edit")
+    public String updateCategory(@PathVariable Long id, @RequestParam String name,
+                                 @RequestParam(required = false) String slug, RedirectAttributes ra) {
+        adminService.updateCategory(id, name, slug);
+        ra.addFlashAttribute("success", "Đã cập nhật danh mục.");
+        return "redirect:/admin/categories";
+    }
+
     @PostMapping("/categories/{id}/toggle")
     public String toggleCategory(@PathVariable Long id, RedirectAttributes ra) {
         adminService.toggleCategoryActive(id);
@@ -145,8 +161,9 @@ public class AdminController {
     @PostMapping("/vouchers")
     public String createVoucher(@RequestParam String code, @RequestParam DiscountType discountType,
                                 @RequestParam BigDecimal discountValue, @RequestParam(required = false) BigDecimal minOrder,
-                                @RequestParam(required = false) BigDecimal maxDiscount, RedirectAttributes ra) {
-        adminService.saveVoucher(code, discountType, discountValue, minOrder, maxDiscount);
+                                @RequestParam(required = false) BigDecimal maxDiscount,
+                                @RequestParam(required = false) Integer quantity, RedirectAttributes ra) {
+        adminService.saveVoucher(code, discountType, discountValue, minOrder, maxDiscount, quantity);
         ra.addFlashAttribute("success", "Đã tạo voucher toàn sàn.");
         return "redirect:/admin/system";
     }
@@ -163,6 +180,14 @@ public class AdminController {
                                  @RequestParam BigDecimal baseFee, RedirectAttributes ra) {
         adminService.saveDelivery(name, description, baseFee);
         ra.addFlashAttribute("success", "Đã thêm đơn vị vận chuyển.");
+        return "redirect:/admin/system";
+    }
+
+    @PostMapping("/deliveries/{id}/edit")
+    public String updateDelivery(@PathVariable Long id, @RequestParam String name,
+                                 @RequestParam BigDecimal baseFee, RedirectAttributes ra) {
+        adminService.updateDelivery(id, name, baseFee);
+        ra.addFlashAttribute("success", "Đã cập nhật đơn vị vận chuyển.");
         return "redirect:/admin/system";
     }
 

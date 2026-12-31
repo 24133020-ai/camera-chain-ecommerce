@@ -5,6 +5,7 @@ import com.camerachain.repository.OrderRepository;
 import com.camerachain.repository.ShipperAssignmentRepository;
 import com.camerachain.service.BusinessException;
 import com.camerachain.service.NotFoundException;
+import com.camerachain.service.checkout.OrderService;
 import com.camerachain.service.shipper.ShipperService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,11 +19,11 @@ import java.util.Map;
 public class ShipperServiceImpl implements ShipperService {
 
     private final ShipperAssignmentRepository assignmentRepo;
-    private final OrderRepository orderRepo;
+    private final OrderService orderService;
 
-    public ShipperServiceImpl(ShipperAssignmentRepository assignmentRepo, OrderRepository orderRepo) {
+    public ShipperServiceImpl(ShipperAssignmentRepository assignmentRepo, OrderService orderService) {
         this.assignmentRepo = assignmentRepo;
-        this.orderRepo = orderRepo;
+        this.orderService = orderService;
     }
 
     @Override
@@ -58,20 +59,18 @@ public class ShipperServiceImpl implements ShipperService {
         if (newStatus == OrderStatus.RETURN_REFUND && current != OrderStatus.PICKED_UP && current != OrderStatus.SHIPPING) {
             throw new BusinessException("Chỉ có thể báo giao thất bại sau khi đã lấy hàng.");
         }
-        order.setStatus(newStatus);
+        orderService.changeStatus(order.getId(), newStatus, note);
         if (newStatus == OrderStatus.PICKED_UP) {
             sa.setPickedAt(LocalDateTime.now());
         } else if (newStatus == OrderStatus.DELIVERED) {
             sa.setDeliveredAt(LocalDateTime.now());
             if (order.getPaymentMethod() == PaymentMethod.COD) {
-                order.setPaymentStatus(PaymentStatus.PAID);
                 sa.setCodCollected(order.getTotal());
             }
         }
         if (note != null && !note.isBlank()) {
             sa.setNote(note.trim());
         }
-        orderRepo.save(order);
         assignmentRepo.save(sa);
     }
 

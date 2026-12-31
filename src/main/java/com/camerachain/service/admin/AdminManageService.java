@@ -11,6 +11,8 @@ public interface AdminManageService {
     List<User> listUsers(String keyword);
     void toggleUserActive(Long userId);
     void updateUserLevel(Long userId, Long levelId);
+    void updateUserRole(Long userId, Long roleId);
+    List<Role> listRoles();
 
     List<Store> listStores(StoreStatus status);
     void updateStoreStatus(Long storeId, StoreStatus status);
@@ -21,6 +23,7 @@ public interface AdminManageService {
 
     List<Category> listAllCategories();
     void saveCategory(String name, String slug, Long parentId);
+    void updateCategory(Long categoryId, String name, String slug);
     void toggleCategoryActive(Long categoryId);
 
     List<Style> listAllStyles();
@@ -32,11 +35,12 @@ public interface AdminManageService {
     void saveCommission(String name, BigDecimal ratePercent, String description);
 
     List<Voucher> listVouchers();
-    void saveVoucher(String code, DiscountType discountType, BigDecimal discountValue, BigDecimal minOrder, BigDecimal maxDiscount);
+    void saveVoucher(String code, DiscountType discountType, BigDecimal discountValue, BigDecimal minOrder, BigDecimal maxDiscount, Integer quantity);
     void toggleVoucherActive(Long voucherId);
 
     List<Delivery> listDeliveries();
     void saveDelivery(String name, String description, BigDecimal baseFee);
+    void updateDelivery(Long deliveryId, String name, BigDecimal baseFee);
     void toggleDeliveryActive(Long deliveryId);
 
     List<Transaction> listTransactions();

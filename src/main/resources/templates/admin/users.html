@@ -27,7 +27,15 @@
                     <td th:text="${u.id}">1</td>
                     <td th:text="${u.fullName}">Tên</td>
                     <td th:text="${u.email}">email</td>
-                    <td><span class="badge bg-dark" th:text="${u.role != null ? u.role.name : 'USER'}">USER</span></td>
+                    <td>
+                        <form th:action="@{/admin/users/{id}/role(id=${u.id})}" method="post" class="d-flex gap-1">
+                            <select name="roleId" class="form-select form-select-sm" style="width:auto">
+                                <option th:each="r : ${roles}" th:value="${r.id}" th:text="${r.name}"
+                                        th:selected="${u.role != null && u.role.id == r.id}"></option>
+                            </select>
+                            <button class="btn btn-sm btn-outline-dark" type="submit">Đổi</button>
+                        </form>
+                    </td>
                     <td>
                         <form th:action="@{/admin/users/{id}/level(id=${u.id})}" method="post" class="d-flex gap-1">
                             <select name="levelId" class="form-select form-select-sm" style="width:auto">

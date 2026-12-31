@@ -28,17 +28,18 @@ public class AdminManageServiceImpl implements AdminManageService {
     private final TransactionRepository transactionRepo;
     private final OrderRepository orderRepo;
     private final ShipperAssignmentRepository assignmentRepo;
+    private final RoleRepository roleRepo;
 
     public AdminManageServiceImpl(UserRepository userRepo, UserLevelRepository userLevelRepo, StoreRepository storeRepo,
                                   StoreLevelRepository storeLevelRepo, ProductRepository productRepo, CategoryRepository categoryRepo,
                                   StyleRepository styleRepo, StyleValueRepository styleValueRepo, CommissionRepository commissionRepo,
                                   VoucherRepository voucherRepo, DeliveryRepository deliveryRepo, TransactionRepository transactionRepo,
-                                  OrderRepository orderRepo, ShipperAssignmentRepository assignmentRepo) {
+                                  OrderRepository orderRepo, ShipperAssignmentRepository assignmentRepo, RoleRepository roleRepo) {
         this.userRepo = userRepo; this.userLevelRepo = userLevelRepo; this.storeRepo = storeRepo;
         this.storeLevelRepo = storeLevelRepo; this.productRepo = productRepo; this.categoryRepo = categoryRepo;
         this.styleRepo = styleRepo; this.styleValueRepo = styleValueRepo; this.commissionRepo = commissionRepo;
         this.voucherRepo = voucherRepo; this.deliveryRepo = deliveryRepo; this.transactionRepo = transactionRepo;
-        this.orderRepo = orderRepo; this.assignmentRepo = assignmentRepo;
+        this.orderRepo = orderRepo; this.assignmentRepo = assignmentRepo; this.roleRepo = roleRepo;
     }
 
     @Override
@@ -65,6 +66,12 @@ public class AdminManageServiceImpl implements AdminManageService {
         stats.put("shippingCount", shippingCount);
         stats.put("pendingCount", pendingCount);
         stats.put("cancelledCount", cancelledCount);
+        stats.put("topStores", storeRepo.findAll().stream()
+                .sorted(Comparator.comparingDouble(Store::getRatingAvg).reversed())
+                .limit(5).toList());
+        stats.put("topProducts", productRepo.findAll().stream()
+                .sorted(Comparator.comparingDouble(Product::getRatingAvg).reversed())
+                .limit(5).toList());
         return stats;
     }
 
@@ -98,6 +105,21 @@ public class AdminManageServiceImpl implements AdminManageService {
         UserLevel level = userLevelRepo.findById(levelId).orElseThrow(() -> new NotFoundException("Không tìm thấy cấp độ"));
         u.setLevel(level);
         userRepo.save(u);
+    }
+
+    @Override
+    @Transactional
+    public void updateUserRole(Long userId, Long roleId) {
+        User u = userRepo.findById(userId).orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng"));
+        Role role = roleRepo.findById(roleId).orElseThrow(() -> new NotFoundException("Không tìm thấy vai trò"));
+        u.setRole(role);
+        userRepo.save(u);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Role> listRoles() {
+        return roleRepo.findAll();
     }
 
     @Override
@@ -159,6 +181,16 @@ public class AdminManageServiceImpl implements AdminManageService {
         if (parentId != null) {
             c.setParent(categoryRepo.findById(parentId).orElse(null));
         }
+        categoryRepo.save(c);
+    }
+
+    @Override
+    @Transactional
+    public void updateCategory(Long categoryId, String name, String slug) {
+        if (name == null || name.isBlank()) throw new BusinessException("Tên danh mục không được để trống");
+        Category c = categoryRepo.findById(categoryId).orElseThrow(() -> new NotFoundException("Không tìm thấy danh mục"));
+        c.setName(name.trim());
+        if (slug != null && !slug.isBlank()) c.setSlug(slug.trim());
         categoryRepo.save(c);
     }
 
@@ -235,7 +267,7 @@ public class AdminManageServiceImpl implements AdminManageService {
 
     @Override
     @Transactional
-    public void saveVoucher(String code, DiscountType discountType, BigDecimal discountValue, BigDecimal minOrder, BigDecimal maxDiscount) {
+    public void saveVoucher(String code, DiscountType discountType, BigDecimal discountValue, BigDecimal minOrder, BigDecimal maxDiscount, Integer quantity) {
         if (code == null || code.isBlank()) throw new BusinessException("Mã voucher không được để trống");
         String normalizedCode = code.trim().toUpperCase();
         boolean exists = voucherRepo.findAll().stream().anyMatch(v -> normalizedCode.equalsIgnoreCase(v.getCode()));
@@ -244,12 +276,13 @@ public class AdminManageServiceImpl implements AdminManageService {
             throw new BusinessException("Voucher giảm theo % phải nằm trong khoảng 1 - 100%.");
         }
         Voucher v = new Voucher();
-        v.setCode(code.trim().toUpperCase());
+        v.setCode(normalizedCode);
         v.setScope(VoucherScope.PLATFORM);
         v.setDiscountType(discountType != null ? discountType : DiscountType.PERCENT);
         v.setDiscountValue(discountValue != null ? discountValue : BigDecimal.ZERO);
         v.setMinOrder(minOrder != null ? minOrder : BigDecimal.ZERO);
         v.setMaxDiscount(maxDiscount);
+        v.setQuantity(quantity != null && quantity > 0 ? quantity : 100);
         v.setStartAt(LocalDateTime.now());
         v.setEndAt(LocalDateTime.now().plusMonths(3));
         v.setActive(true);
@@ -282,6 +315,17 @@ public class AdminManageServiceImpl implements AdminManageService {
         d.setDescription(description);
         d.setFee(baseFee != null ? baseFee : BigDecimal.ZERO);
         d.setActive(true);
+        deliveryRepo.save(d);
+    }
+
+    @Override
+    @Transactional
+    public void updateDelivery(Long deliveryId, String name, BigDecimal baseFee) {
+        if (name == null || name.isBlank()) throw new BusinessException("Tên đơn vị vận chuyển không được để trống");
+        if (baseFee != null && baseFee.compareTo(BigDecimal.ZERO) < 0) throw new BusinessException("Phí vận chuyển không được âm.");
+        Delivery d = deliveryRepo.findById(deliveryId).orElseThrow(() -> new NotFoundException("Không tìm thấy đơn vị vận chuyển"));
+        d.setName(name.trim());
+        d.setFee(baseFee != null ? baseFee : BigDecimal.ZERO);
         deliveryRepo.save(d);
     }
 
@@ -323,10 +367,13 @@ public class AdminManageServiceImpl implements AdminManageService {
     @Transactional
     public void assignOrderToShipper(Long orderId, Long shipperId, String note) {
         Order order = orderRepo.findById(orderId).orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
-        if (order.getStatus() == OrderStatus.DELIVERED || order.getStatus() == OrderStatus.CANCELLED) {
-            throw new BusinessException("Không thể phân công Shipper cho đơn hàng đã giao hoặc đã hủy.");
+        if (order.getStatus() != OrderStatus.CONFIRMED && order.getStatus() != OrderStatus.RETURN_REFUND) {
+            throw new BusinessException("Chỉ có thể phân công Shipper cho đơn hàng đã được Shop xác nhận (CONFIRMED).");
         }
         if (order.getStatus() == OrderStatus.RETURN_REFUND) {
+            if (order.getPaymentStatus() == PaymentStatus.REFUNDED || order.getPaymentStatus() == PaymentStatus.PAID) {
+                throw new BusinessException("Không thể giao lại đơn hàng đã thanh toán hoặc đã hoàn tiền.");
+            }
             order.setStatus(OrderStatus.CONFIRMED);
             orderRepo.save(order);
         } else {
@@ -337,6 +384,9 @@ public class AdminManageServiceImpl implements AdminManageService {
             }
         }
         User shipper = userRepo.findById(shipperId).orElseThrow(() -> new NotFoundException("Không tìm thấy Shipper"));
+        if (shipper.getRole() == null || shipper.getRole().getName() != RoleName.SHIPPER) {
+            throw new BusinessException("Tài khoản được chọn không có vai trò Shipper.");
+        }
         ShipperAssignment sa = new ShipperAssignment();
         sa.setOrder(order);
         sa.setShipper(shipper);

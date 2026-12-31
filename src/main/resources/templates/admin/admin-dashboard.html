@@ -95,6 +95,43 @@
         </div>
     </div>
 
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-shop me-1"></i>Top Cửa hàng nổi bật</div>
+                <div class="card-body p-0">
+                    <table class="table table-hover mb-0 small">
+                        <thead class="table-light"><tr><th>Tên cửa hàng</th><th>Đánh giá</th><th>Trạng thái</th></tr></thead>
+                        <tbody>
+                        <tr th:each="st : ${stats.topStores}">
+                            <td class="fw-semibold" th:text="${st.name}">Shop</td>
+                            <td><i class="bi bi-star-fill text-warning"></i> <span th:text="${st.ratingAvg}">5.0</span></td>
+                            <td><span class="badge bg-success" th:text="${st.status}">APPROVED</span></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-fire accent me-1"></i>Top Sản phẩm bán chạy</div>
+                <div class="card-body p-0">
+                    <table class="table table-hover mb-0 small">
+                        <thead class="table-light"><tr><th>Sản phẩm</th><th>Giá</th><th>Đánh giá</th></tr></thead>
+                        <tbody>
+                        <tr th:each="pr : ${stats.topProducts}">
+                            <td th:text="${pr.name}">Product</td>
+                            <td th:text="${#numbers.formatDecimal(pr.price, 0, 'COMMA', 0, 'POINT')} + ' ₫'">0</td>
+                            <td><i class="bi bi-star-fill text-warning"></i> <span th:text="${pr.ratingAvg}">5.0</span></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script th:inline="javascript">
         document.addEventListener('DOMContentLoaded', function () {
             const ctx = document.getElementById('orderStatusChart');

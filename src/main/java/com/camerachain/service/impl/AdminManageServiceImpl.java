@@ -73,8 +73,10 @@ public class AdminManageServiceImpl implements AdminManageService {
         long newStores = storeRepo.findAll().stream().filter(s -> s.getCreatedAt() != null && !s.getCreatedAt().isBefore(since)).count();
 
         stats.put("period", period == null ? "month" : period);
-        stats.put("fromDate", fromDate);
-        stats.put("toDate", toDate);
+        stats.put("fromDate", fromDate != null ? fromDate : since.toLocalDate());
+        stats.put("toDate", toDate != null ? toDate : now.toLocalDate());
+        stats.put("fromDateLabel", (fromDate != null ? fromDate : since.toLocalDate()).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+        stats.put("toDateLabel", (toDate != null ? toDate : now.toLocalDate()).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")));
         stats.put("totalUsers", userRepo.count());
         stats.put("newUsers", newUsers);
         stats.put("totalStores", storeRepo.count());

@@ -83,7 +83,8 @@ public class CartServiceImpl implements CartService {
         }
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy sản phẩm"));
-        if (!product.isActive() || product.getStatus() != ProductStatus.APPROVED) {
+        if (!product.isActive() || product.getStatus() != ProductStatus.APPROVED
+                || !product.getStore().isOpen() || product.getStore().getStatus() != StoreStatus.APPROVED) {
             throw new BusinessException("Sản phẩm hiện không thể mua");
         }
         if (product.getStock() < quantity) {
@@ -93,6 +94,8 @@ public class CartServiceImpl implements CartService {
         StyleValue styleValue = null;
         if (styleValueId != null) {
             styleValue = styleValueRepository.findById(styleValueId)
+                    .filter(value -> !value.isDeleted() && !value.getStyle().isDeleted()
+                            && product.getStyleValues().contains(value))
                     .orElseThrow(() -> new NotFoundException("Không tìm thấy phiên bản sản phẩm"));
         }
 

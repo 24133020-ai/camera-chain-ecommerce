@@ -8,6 +8,7 @@ import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -28,21 +29,20 @@ public class VnpayService {
     private String returnUrl;
 
     public boolean isSandboxConfigured() {
-        return tmnCode != null && !tmnCode.equals("DEMO_TMN")
-                && hashSecret != null && !hashSecret.equals("DEMO_SECRET_KEY");
+        return tmnCode != null && !tmnCode.isBlank() && !tmnCode.equals("DEMO_TMN")
+                && hashSecret != null && !hashSecret.isBlank() && !hashSecret.equals("DEMO_SECRET_KEY");
     }
 
     public String createPaymentUrl(String txnRef, BigDecimal amountVnd, String orderInfo, String clientIp) {
         if (!isSandboxConfigured()) {
             // Chế độ mô phỏng nội bộ khi chưa khai báo khóa VNPay Sandbox trong secret.properties
-            return "/checkout/vnpay-simulate?txnRef=" + URLEncoder.encode(txnRef, StandardCharsets.UTF_8)
-                    + "&amount=" + amountVnd.longValue();
+            return "/checkout/vnpay-simulate?txnRef=" + URLEncoder.encode(txnRef, StandardCharsets.UTF_8);
         }
         Map<String, String> params = new TreeMap<>();
         params.put("vnp_Version", "2.1.0");
         params.put("vnp_Command", "pay");
         params.put("vnp_TmnCode", tmnCode);
-        params.put("vnp_Amount", String.valueOf(amountVnd.longValue() * 100));
+        params.put("vnp_Amount", amountVnd.movePointRight(2).toBigIntegerExact().toString());
         params.put("vnp_CurrCode", "VND");
         params.put("vnp_TxnRef", txnRef);
         params.put("vnp_OrderInfo", orderInfo);
@@ -73,9 +73,7 @@ public class VnpayService {
     }
 
     public boolean verifySignature(Map<String, String> params) {
-        if (!isSandboxConfigured()) {
-            return true;
-        }
+        if (!isSandboxConfigured() || !tmnCode.equals(params.get("vnp_TmnCode"))) return false;
         String receivedHash = params.get("vnp_SecureHash");
         if (receivedHash == null) return false;
         Map<String, String> sorted = new TreeMap<>(params);
@@ -84,13 +82,14 @@ public class VnpayService {
 
         StringBuilder hashData = new StringBuilder();
         for (Map.Entry<String, String> e : sorted.entrySet()) {
-            if (e.getValue() == null || e.getValue().isEmpty()) continue;
+            if (!e.getKey().startsWith("vnp_") || e.getValue() == null || e.getValue().isEmpty()) continue;
             if (!hashData.isEmpty()) hashData.append('&');
             hashData.append(e.getKey()).append('=')
                     .append(URLEncoder.encode(e.getValue(), StandardCharsets.US_ASCII));
         }
         String computed = hmacSha512(hashSecret, hashData.toString());
-        return computed.equalsIgnoreCase(receivedHash);
+        return MessageDigest.isEqual(computed.getBytes(StandardCharsets.US_ASCII),
+                receivedHash.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.US_ASCII));
     }
 
     private String hmacSha512(String key, String data) {

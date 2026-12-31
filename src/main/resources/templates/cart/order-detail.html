@@ -47,11 +47,9 @@
                 <hr class="my-2">
                 <div class="d-flex justify-content-between fs-5"><strong>Tổng cộng:</strong><strong class="accent" th:text="${#numbers.formatDecimal(order.total,1,'POINT',0,'COMMA')} + ' ₫'"></strong></div>
 
-                <a class="btn btn-accent w-100 mt-3"
-                   th:if="${order.paymentMethod.name() != 'COD' and order.paymentStatus.name() == 'UNPAID' and order.status.name() == 'NEW'}"
-                   th:href="@{/user/orders/{id}/pay(id=${order.id})}">
+                <form method="post" th:if="${order.paymentMethod.name() != 'COD' and order.paymentStatus.name() == 'UNPAID' and order.status.name() == 'NEW'}" th:action="@{/user/orders/{id}/pay(id=${order.id})}"><button class="btn btn-accent w-100 mt-3">
                     <i class="bi bi-credit-card"></i> Thanh toán lại
-                </a>
+                </button></form>
 
                 <form class="mt-2" th:if="${order.status.name() == 'NEW' or order.status.name() == 'CONFIRMED'}"
                       th:action="@{/user/orders/{id}/cancel(id=${order.id})}" method="post">
@@ -59,8 +57,10 @@
                 </form>
 
                 <form class="mt-3" th:if="${order.status.name() == 'DELIVERED'}"
-                      th:action="@{/user/orders/{id}/return(id=${order.id})}" method="post">
-                    <input type="text" class="form-control form-control-sm mb-2" name="reason" placeholder="Lý do trả hàng / hoàn tiền..." required>
+                      th:action="@{/user/orders/{id}/return(id=${order.id})}" method="post" enctype="multipart/form-data">
+                    <input type="text" class="form-control form-control-sm mb-2" name="reason" maxlength="500" placeholder="Lý do trả hàng / hoàn tiền..." required>
+                    <label class="form-label small" for="return-image">Ảnh minh chứng (tùy chọn)</label>
+                    <input id="return-image" type="file" class="form-control form-control-sm mb-2" name="image" accept="image/*">
                     <button class="btn btn-outline-warning w-100">Yêu cầu trả hàng / hoàn tiền</button>
                 </form>
             </div>

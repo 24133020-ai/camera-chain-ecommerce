@@ -1,12 +1,14 @@
 package com.camerachain.controller.user;
 
 import com.camerachain.dto.CheckoutForm;
+import com.camerachain.dto.CheckoutQuote;
 import com.camerachain.entity.*;
 import com.camerachain.repository.DeliveryRepository;
 import com.camerachain.repository.UserAddressRepository;
 import com.camerachain.repository.VoucherRepository;
 import com.camerachain.security.AppUserDetails;
 import com.camerachain.service.BusinessException;
+import com.camerachain.service.NotFoundException;
 import com.camerachain.service.cart.CartService;
 import com.camerachain.service.checkout.OrderService;
 import com.camerachain.service.checkout.VnpayService;
@@ -18,6 +20,8 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -55,7 +59,7 @@ public class CheckoutController {
             return "redirect:/cart";
         }
         List<UserAddress> addresses = addressRepository.findByUserIdOrderByDefaultAddressDescIdAsc(me.getId());
-        List<Delivery> deliveries = deliveryRepository.findAll();
+        List<Delivery> deliveries = deliveryRepository.findByActiveTrueAndDeletedFalse();
         BigDecimal subtotal = cartService.calculateSelectedSubtotal(me.getId());
 
         CheckoutForm form = new CheckoutForm();
@@ -67,9 +71,20 @@ public class CheckoutController {
         model.addAttribute("addresses", addresses);
         model.addAttribute("deliveries", deliveries);
         model.addAttribute("vouchers", voucherRepository.findByActiveTrueOrderByEndAtAsc());
-        model.addAttribute("paymentMethods", PaymentMethod.values());
+        model.addAttribute("paymentMethods", List.of(PaymentMethod.COD, PaymentMethod.VNPAY));
         model.addAttribute("form", form);
         return "cart/checkout";
+    }
+
+    @GetMapping("/checkout/quote")
+    @ResponseBody
+    public ResponseEntity<?> quote(@AuthenticationPrincipal AppUserDetails me, @ModelAttribute CheckoutForm form) {
+        try {
+            CheckoutQuote quote = orderService.quote(me.getId(), form);
+            return ResponseEntity.ok(quote);
+        } catch (BusinessException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        }
     }
 
     @PostMapping("/checkout/place")
@@ -102,40 +117,48 @@ public class CheckoutController {
     }
 
     @GetMapping("/checkout/vnpay-simulate")
-    public String vnpaySimulate(@RequestParam String txnRef,
-                                @RequestParam long amount,
-                                Model model) {
+    public String vnpaySimulate(@AuthenticationPrincipal AppUserDetails me, @RequestParam String txnRef, Model model) {
+        requireSimulation();
         model.addAttribute("txnRef", txnRef);
-        model.addAttribute("amount", amount);
+        model.addAttribute("amount", orderService.getPaymentTotal(me.getId(), txnRef));
         return "cart/vnpay-simulate";
     }
 
     @PostMapping("/checkout/vnpay-simulate")
-    public String vnpaySimulateSubmit(@RequestParam String txnRef,
-                                      @RequestParam boolean success,
+    public String vnpaySimulateSubmit(@AuthenticationPrincipal AppUserDetails me,
+                                      @RequestParam String txnRef, @RequestParam boolean success,
                                       RedirectAttributes ra) {
-        orderService.confirmVnpayPayment(txnRef, success);
+        requireSimulation();
+        BigDecimal amount = orderService.getPaymentTotal(me.getId(), txnRef);
         if (success) {
-            ra.addFlashAttribute("success", "Thanh toán VNPay Sandbox thành công (mã GD: " + txnRef + ")!");
+            orderService.confirmVnpayPayment(me.getId(), txnRef, amount);
+            ra.addFlashAttribute("success", "Đã mô phỏng thanh toán VNPay thành công.");
         } else {
-            ra.addFlashAttribute("error", "Thanh toán VNPay đã bị hủy hoặc thất bại. Đơn hàng vẫn được lưu ở trạng thái chưa thanh toán.");
+            ra.addFlashAttribute("error", "Thanh toán mô phỏng đã hủy. Đơn hàng vẫn chưa thanh toán.");
         }
         return "redirect:/user/orders";
     }
 
+    private void requireSimulation() {
+        if (vnpayService.isSandboxConfigured()) throw new NotFoundException("Trang mô phỏng không khả dụng");
+    }
+
     @GetMapping("/checkout/vnpay-return")
-    public String vnpayReturn(@RequestParam Map<String, String> params, RedirectAttributes ra) {
-        String txnRef = params.get("vnp_TxnRef");
-        String responseCode = params.get("vnp_ResponseCode");
-        boolean valid = vnpayService.verifySignature(params);
-        boolean success = valid && "00".equals(responseCode);
-        if (txnRef != null) {
-            orderService.confirmVnpayPayment(txnRef, success);
-        }
-        if (success) {
-            ra.addFlashAttribute("success", "Thanh toán VNPay thành công!");
+    public String vnpayReturn(@AuthenticationPrincipal AppUserDetails me, @RequestParam Map<String, String> params,
+                              RedirectAttributes ra) {
+        if (vnpayService.verifySignature(params) && "00".equals(params.get("vnp_ResponseCode"))
+                && "00".equals(params.get("vnp_TransactionStatus"))) {
+            try {
+                String encodedAmount = params.getOrDefault("vnp_Amount", "");
+                if (!encodedAmount.matches("[0-9]{1,17}")) throw new BusinessException("Số tiền VNPay không hợp lệ");
+                orderService.confirmVnpayPayment(me.getId(), params.get("vnp_TxnRef"),
+                        new BigDecimal(encodedAmount).movePointLeft(2));
+                ra.addFlashAttribute("success", "Thanh toán VNPay thành công!");
+            } catch (BusinessException ex) {
+                ra.addFlashAttribute("error", ex.getMessage());
+            }
         } else {
-            ra.addFlashAttribute("error", "Thanh toán VNPay không thành công (mã: " + responseCode + ").");
+            ra.addFlashAttribute("error", "Chưa xác nhận được giao dịch VNPay.");
         }
         return "redirect:/user/orders";
     }
@@ -174,10 +197,11 @@ public class CheckoutController {
     @PostMapping("/user/orders/{id}/return")
     public String requestReturn(@AuthenticationPrincipal AppUserDetails me,
                                 @PathVariable Long id,
-                                @RequestParam(defaultValue = "Yêu cầu trả hàng / hoàn tiền") String reason,
+                                @RequestParam String reason,
+                                @RequestParam(required = false) MultipartFile image,
                                 RedirectAttributes ra) {
         try {
-            orderService.requestReturn(me.getId(), id, reason);
+            orderService.requestReturn(me.getId(), id, reason, image);
             ra.addFlashAttribute("success", "Đã gửi yêu cầu trả hàng / hoàn tiền.");
         } catch (BusinessException ex) {
             ra.addFlashAttribute("error", ex.getMessage());
@@ -185,21 +209,19 @@ public class CheckoutController {
         return "redirect:/user/orders/" + id;
     }
 
-    @GetMapping("/user/orders/{id}/pay")
+    @PostMapping("/user/orders/{id}/pay")
     public String retryPayment(@AuthenticationPrincipal AppUserDetails me,
                                @PathVariable Long id,
                                HttpServletRequest request,
                                RedirectAttributes ra) {
-        Order order = orderService.getUserOrderDetail(me.getId(), id);
-        if (order.getPaymentMethod() == PaymentMethod.COD
-                || order.getPaymentStatus() == PaymentStatus.PAID
-                || order.getStatus() == OrderStatus.CANCELLED) {
-            ra.addFlashAttribute("error", "Đơn hàng này không thể thanh toán lại.");
+        try {
+            Order order = orderService.retryVnpayPayment(me.getId(), id);
+            String paymentUrl = vnpayService.createPaymentUrl(order.getVnpTxnRef(), order.getTotal(),
+                    "Thanh toan lai don hang #" + order.getId(), request.getRemoteAddr());
+            return "redirect:" + paymentUrl;
+        } catch (BusinessException ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
             return "redirect:/user/orders/" + id;
         }
-        String txnRef = order.getVnpTxnRef() != null ? order.getVnpTxnRef() : "CC" + System.currentTimeMillis() + me.getId();
-        String paymentUrl = vnpayService.createPaymentUrl(
-                txnRef, order.getTotal(), "Thanh toan lai don hang #" + order.getId(), request.getRemoteAddr());
-        return "redirect:" + paymentUrl;
     }
 }

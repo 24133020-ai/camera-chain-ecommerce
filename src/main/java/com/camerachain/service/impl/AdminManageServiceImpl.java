@@ -1,0 +1,355 @@
+package com.camerachain.service.impl;
+
+import com.camerachain.entity.*;
+import com.camerachain.repository.*;
+import com.camerachain.service.BusinessException;
+import com.camerachain.service.NotFoundException;
+import com.camerachain.service.admin.AdminManageService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.*;
+
+@Service
+public class AdminManageServiceImpl implements AdminManageService {
+
+    private final UserRepository userRepo;
+    private final UserLevelRepository userLevelRepo;
+    private final StoreRepository storeRepo;
+    private final StoreLevelRepository storeLevelRepo;
+    private final ProductRepository productRepo;
+    private final CategoryRepository categoryRepo;
+    private final StyleRepository styleRepo;
+    private final StyleValueRepository styleValueRepo;
+    private final CommissionRepository commissionRepo;
+    private final VoucherRepository voucherRepo;
+    private final DeliveryRepository deliveryRepo;
+    private final TransactionRepository transactionRepo;
+    private final OrderRepository orderRepo;
+    private final ShipperAssignmentRepository assignmentRepo;
+
+    public AdminManageServiceImpl(UserRepository userRepo, UserLevelRepository userLevelRepo, StoreRepository storeRepo,
+                                  StoreLevelRepository storeLevelRepo, ProductRepository productRepo, CategoryRepository categoryRepo,
+                                  StyleRepository styleRepo, StyleValueRepository styleValueRepo, CommissionRepository commissionRepo,
+                                  VoucherRepository voucherRepo, DeliveryRepository deliveryRepo, TransactionRepository transactionRepo,
+                                  OrderRepository orderRepo, ShipperAssignmentRepository assignmentRepo) {
+        this.userRepo = userRepo; this.userLevelRepo = userLevelRepo; this.storeRepo = storeRepo;
+        this.storeLevelRepo = storeLevelRepo; this.productRepo = productRepo; this.categoryRepo = categoryRepo;
+        this.styleRepo = styleRepo; this.styleValueRepo = styleValueRepo; this.commissionRepo = commissionRepo;
+        this.voucherRepo = voucherRepo; this.deliveryRepo = deliveryRepo; this.transactionRepo = transactionRepo;
+        this.orderRepo = orderRepo; this.assignmentRepo = assignmentRepo;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<String, Object> getDashboardStats() {
+        Map<String, Object> stats = new LinkedHashMap<>();
+        List<Order> allOrders = orderRepo.findAll();
+        BigDecimal totalRevenue = allOrders.stream()
+                .filter(o -> o.getStatus() == OrderStatus.DELIVERED && o.getTotal() != null)
+                .map(Order::getTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        long deliveredCount = allOrders.stream().filter(o -> o.getStatus() == OrderStatus.DELIVERED).count();
+        long shippingCount = allOrders.stream().filter(o -> o.getStatus() == OrderStatus.SHIPPING || o.getStatus() == OrderStatus.PICKED_UP).count();
+        long pendingCount = allOrders.stream().filter(o -> o.getStatus() == OrderStatus.NEW || o.getStatus() == OrderStatus.CONFIRMED).count();
+        long cancelledCount = allOrders.stream().filter(o -> o.getStatus() == OrderStatus.CANCELLED || o.getStatus() == OrderStatus.RETURN_REFUND).count();
+
+        stats.put("totalUsers", userRepo.count());
+        stats.put("totalStores", storeRepo.count());
+        stats.put("totalProducts", productRepo.count());
+        stats.put("totalOrders", allOrders.size());
+        stats.put("totalRevenue", totalRevenue);
+        stats.put("deliveredCount", deliveredCount);
+        stats.put("shippingCount", shippingCount);
+        stats.put("pendingCount", pendingCount);
+        stats.put("cancelledCount", cancelledCount);
+        return stats;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<User> listUsers(String keyword) {
+        List<User> all = userRepo.findAll();
+        if (keyword == null || keyword.isBlank()) return all;
+        String q = keyword.trim().toLowerCase();
+        return all.stream()
+                .filter(u -> (u.getFullName() != null && u.getFullName().toLowerCase().contains(q))
+                        || (u.getEmail() != null && u.getEmail().toLowerCase().contains(q)))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public void toggleUserActive(Long userId) {
+        User u = userRepo.findById(userId).orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng"));
+        if (u.getRole() != null && u.getRole().getName() == RoleName.ADMIN) {
+            throw new BusinessException("Không thể khóa tài khoản Quản trị viên (ADMIN).");
+        }
+        u.setLocked(!u.isLocked());
+        userRepo.save(u);
+    }
+
+    @Override
+    @Transactional
+    public void updateUserLevel(Long userId, Long levelId) {
+        User u = userRepo.findById(userId).orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng"));
+        UserLevel level = userLevelRepo.findById(levelId).orElseThrow(() -> new NotFoundException("Không tìm thấy cấp độ"));
+        u.setLevel(level);
+        userRepo.save(u);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Store> listStores(StoreStatus status) {
+        List<Store> all = storeRepo.findAll();
+        if (status == null) return all;
+        return all.stream().filter(s -> s.getStatus() == status).toList();
+    }
+
+    @Override
+    @Transactional
+    public void updateStoreStatus(Long storeId, StoreStatus status) {
+        Store s = storeRepo.findById(storeId).orElseThrow(() -> new NotFoundException("Không tìm thấy cửa hàng"));
+        s.setStatus(status);
+        storeRepo.save(s);
+    }
+
+    @Override
+    @Transactional
+    public void updateStoreLevel(Long storeId, Long levelId) {
+        Store s = storeRepo.findById(storeId).orElseThrow(() -> new NotFoundException("Không tìm thấy cửa hàng"));
+        StoreLevel level = storeLevelRepo.findById(levelId).orElseThrow(() -> new NotFoundException("Không tìm thấy cấp độ cửa hàng"));
+        s.setLevel(level);
+        storeRepo.save(s);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Product> listProducts(ProductStatus status) {
+        List<Product> all = productRepo.findAll();
+        if (status == null) return all;
+        return all.stream().filter(p -> p.getStatus() == status).toList();
+    }
+
+    @Override
+    @Transactional
+    public void updateProductStatus(Long productId, ProductStatus status) {
+        Product p = productRepo.findById(productId).orElseThrow(() -> new NotFoundException("Không tìm thấy sản phẩm"));
+        p.setStatus(status);
+        p.setActive(status == ProductStatus.APPROVED);
+        productRepo.save(p);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Category> listAllCategories() {
+        return categoryRepo.findAll();
+    }
+
+    @Override
+    @Transactional
+    public void saveCategory(String name, String slug, Long parentId) {
+        if (name == null || name.isBlank()) throw new BusinessException("Tên danh mục không được để trống");
+        Category c = new Category();
+        c.setName(name.trim());
+        c.setSlug((slug == null || slug.isBlank()) ? name.trim().toLowerCase().replaceAll("\\s+", "-") : slug.trim());
+        c.setDeleted(false);
+        if (parentId != null) {
+            c.setParent(categoryRepo.findById(parentId).orElse(null));
+        }
+        categoryRepo.save(c);
+    }
+
+    @Override
+    @Transactional
+    public void toggleCategoryActive(Long categoryId) {
+        Category c = categoryRepo.findById(categoryId).orElseThrow(() -> new NotFoundException("Không tìm thấy danh mục"));
+        c.setDeleted(!c.isDeleted());
+        categoryRepo.save(c);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Style> listAllStyles() {
+        return styleRepo.findAll();
+    }
+
+    @Override
+    @Transactional
+    public void saveStyle(String name) {
+        if (name == null || name.isBlank()) throw new BusinessException("Tên thuộc tính không được để trống");
+        Style s = new Style();
+        s.setName(name.trim());
+        s.setDeleted(false);
+        styleRepo.save(s);
+    }
+
+    @Override
+    @Transactional
+    public void saveStyleValue(Long styleId, String value) {
+        if (value == null || value.isBlank()) throw new BusinessException("Giá trị thuộc tính không được để trống");
+        Style s = styleRepo.findById(styleId).orElseThrow(() -> new NotFoundException("Không tìm thấy thuộc tính"));
+        StyleValue sv = new StyleValue();
+        sv.setStyle(s);
+        sv.setValueName(value.trim());
+        sv.setDeleted(false);
+        styleValueRepo.save(sv);
+    }
+
+    @Override
+    @Transactional
+    public void toggleStyleActive(Long styleId) {
+        Style s = styleRepo.findById(styleId).orElseThrow(() -> new NotFoundException("Không tìm thấy thuộc tính"));
+        s.setDeleted(!s.isDeleted());
+        styleRepo.save(s);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Commission> listCommissions() {
+        return commissionRepo.findAll();
+    }
+
+    @Override
+    @Transactional
+    public void saveCommission(String name, BigDecimal ratePercent, String description) {
+        if (name == null || name.isBlank()) throw new BusinessException("Tên gói hoa hồng không được để trống");
+        if (ratePercent == null || ratePercent.compareTo(BigDecimal.ZERO) < 0 || ratePercent.compareTo(new BigDecimal("100")) > 0) {
+            throw new BusinessException("Tỷ lệ hoa hồng phải nằm trong khoảng 0 - 100%.");
+        }
+        Commission c = new Commission();
+        c.setName(name.trim());
+        c.setRatePercent(ratePercent != null ? ratePercent : BigDecimal.ZERO);
+        c.setDescription(description);
+        c.setActive(true);
+        commissionRepo.save(c);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Voucher> listVouchers() {
+        return voucherRepo.findAll();
+    }
+
+    @Override
+    @Transactional
+    public void saveVoucher(String code, DiscountType discountType, BigDecimal discountValue, BigDecimal minOrder, BigDecimal maxDiscount) {
+        if (code == null || code.isBlank()) throw new BusinessException("Mã voucher không được để trống");
+        String normalizedCode = code.trim().toUpperCase();
+        boolean exists = voucherRepo.findAll().stream().anyMatch(v -> normalizedCode.equalsIgnoreCase(v.getCode()));
+        if (exists) throw new BusinessException("Mã voucher '" + normalizedCode + "' đã tồn tại.");
+        if (discountType == DiscountType.PERCENT && (discountValue == null || discountValue.compareTo(BigDecimal.ZERO) <= 0 || discountValue.compareTo(new BigDecimal("100")) > 0)) {
+            throw new BusinessException("Voucher giảm theo % phải nằm trong khoảng 1 - 100%.");
+        }
+        Voucher v = new Voucher();
+        v.setCode(code.trim().toUpperCase());
+        v.setScope(VoucherScope.PLATFORM);
+        v.setDiscountType(discountType != null ? discountType : DiscountType.PERCENT);
+        v.setDiscountValue(discountValue != null ? discountValue : BigDecimal.ZERO);
+        v.setMinOrder(minOrder != null ? minOrder : BigDecimal.ZERO);
+        v.setMaxDiscount(maxDiscount);
+        v.setStartAt(LocalDateTime.now());
+        v.setEndAt(LocalDateTime.now().plusMonths(3));
+        v.setActive(true);
+        voucherRepo.save(v);
+    }
+
+    @Override
+    @Transactional
+    public void toggleVoucherActive(Long voucherId) {
+        Voucher v = voucherRepo.findById(voucherId).orElseThrow(() -> new NotFoundException("Không tìm thấy voucher"));
+        v.setActive(!v.isActive());
+        voucherRepo.save(v);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Delivery> listDeliveries() {
+        return deliveryRepo.findAll();
+    }
+
+    @Override
+    @Transactional
+    public void saveDelivery(String name, String description, BigDecimal baseFee) {
+        if (name == null || name.isBlank()) throw new BusinessException("Tên đơn vị vận chuyển không được để trống");
+        if (baseFee != null && baseFee.compareTo(BigDecimal.ZERO) < 0) {
+            throw new BusinessException("Phí vận chuyển không được âm.");
+        }
+        Delivery d = new Delivery();
+        d.setName(name.trim());
+        d.setDescription(description);
+        d.setFee(baseFee != null ? baseFee : BigDecimal.ZERO);
+        d.setActive(true);
+        deliveryRepo.save(d);
+    }
+
+    @Override
+    @Transactional
+    public void toggleDeliveryActive(Long deliveryId) {
+        Delivery d = deliveryRepo.findById(deliveryId).orElseThrow(() -> new NotFoundException("Không tìm thấy đơn vị vận chuyển"));
+        d.setActive(!d.isActive());
+        deliveryRepo.save(d);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Transaction> listTransactions() {
+        return transactionRepo.findAll();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UserLevel> listUserLevels() {
+        return userLevelRepo.findAll();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<StoreLevel> listStoreLevels() {
+        return storeLevelRepo.findAll();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Order> listOrdersForManager(OrderStatus status) {
+        List<Order> all = orderRepo.findAll();
+        if (status == null) return all;
+        return all.stream().filter(o -> o.getStatus() == status).toList();
+    }
+
+    @Override
+    @Transactional
+    public void assignOrderToShipper(Long orderId, Long shipperId, String note) {
+        Order order = orderRepo.findById(orderId).orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
+        if (order.getStatus() == OrderStatus.DELIVERED || order.getStatus() == OrderStatus.CANCELLED) {
+            throw new BusinessException("Không thể phân công Shipper cho đơn hàng đã giao hoặc đã hủy.");
+        }
+        if (order.getStatus() == OrderStatus.RETURN_REFUND) {
+            order.setStatus(OrderStatus.CONFIRMED);
+            orderRepo.save(order);
+        } else {
+            boolean alreadyAssigned = assignmentRepo.findAll().stream()
+                    .anyMatch(sa -> sa.getOrder() != null && sa.getOrder().getId().equals(orderId));
+            if (alreadyAssigned) {
+                throw new BusinessException("Đơn hàng #" + orderId + " đã được phân công cho Shipper trước đó.");
+            }
+        }
+        User shipper = userRepo.findById(shipperId).orElseThrow(() -> new NotFoundException("Không tìm thấy Shipper"));
+        ShipperAssignment sa = new ShipperAssignment();
+        sa.setOrder(order);
+        sa.setShipper(shipper);
+        sa.setAssignedAt(LocalDateTime.now());
+        sa.setNote(note);
+        assignmentRepo.save(sa);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<User> listShippers() {
+        return userRepo.findAll().stream()
+                .filter(u -> u.getRole() != null && u.getRole().getName() == RoleName.SHIPPER)
+                .toList();
+    }
+}

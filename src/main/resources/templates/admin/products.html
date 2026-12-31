@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/dashboard-layout}">
+<body>
+<div layout:fragment="content">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="fw-bold mb-0">Kiểm duyệt Sản phẩm</h4>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/admin}">← Quay lại Dashboard</a>
+    </div>
+
+    <div class="mb-3 d-flex gap-2">
+        <a class="btn btn-sm btn-outline-dark" th:href="@{/admin/products}">Tất cả</a>
+        <a class="btn btn-sm btn-outline-warning" th:href="@{/admin/products(status='PENDING')}">Chờ duyệt</a>
+        <a class="btn btn-sm btn-outline-success" th:href="@{/admin/products(status='APPROVED')}">Đã duyệt</a>
+        <a class="btn btn-sm btn-outline-danger" th:href="@{/admin/products(status='BANNED')}">Đã cấm</a>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr><th>ID</th><th>Tên sản phẩm</th><th>Cửa hàng</th><th>Giá</th><th>Trạng thái</th><th>Thao tác</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="p : ${products}">
+                    <td th:text="${p.id}">1</td>
+                    <td th:text="${p.name}">Product</td>
+                    <td th:text="${p.store != null ? p.store.name : ''}">Store</td>
+                    <td th:text="${#numbers.formatDecimal(p.price, 0, 'COMMA', 0, 'POINT')} + ' ₫'">0</td>
+                    <td><span class="badge bg-secondary" th:text="${p.status}">APPROVED</span></td>
+                    <td class="d-flex gap-1">
+                        <form th:action="@{/admin/products/{id}/status(id=${p.id})}" method="post">
+                            <input type="hidden" name="status" value="APPROVED">
+                            <button class="btn btn-sm btn-success" type="submit">Duyệt</button>
+                        </form>
+                        <form th:action="@{/admin/products/{id}/status(id=${p.id})}" method="post">
+                            <input type="hidden" name="status" value="BANNED">
+                            <button class="btn btn-sm btn-danger" type="submit">Cấm</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</body>
+</html>

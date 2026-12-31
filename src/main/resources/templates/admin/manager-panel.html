@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/dashboard-layout}">
+<body>
+<div layout:fragment="content">
+    <h3 class="fw-bold mb-1">Bảng điều phối Vận hành (Manager)</h3>
+    <p class="text-muted mb-4">Kiểm duyệt sản phẩm chờ duyệt và phân công đơn hàng cho Shipper</p>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold">Điều phối Đơn hàng cho Shipper</div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                <tr><th>Mã đơn</th><th>Khách hàng</th><th>Tổng tiền</th><th>Trạng thái</th><th>Phân công Shipper</th></tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(orders)}"><td colspan="5" class="text-center text-muted py-3">Chưa có đơn hàng</td></tr>
+                <tr th:each="o : ${orders}">
+                    <td class="fw-bold" th:text="'#' + ${o.id}">#1</td>
+                    <td th:text="${o.user != null ? o.user.fullName : ''}">Khách</td>
+                    <td th:text="${#numbers.formatDecimal(o.total, 0, 'COMMA', 0, 'POINT')} + ' ₫'">0</td>
+                    <td><span class="badge bg-info text-dark" th:text="${o.status}">CONFIRMED</span></td>
+                    <td>
+                        <span th:if="${o.status.name() == 'DELIVERED' || o.status.name() == 'CANCELLED'}"
+                              class="text-muted small"><i class="bi bi-lock-fill me-1"></i>Đơn đã kết thúc</span>
+                        <form th:unless="${o.status.name() == 'DELIVERED' || o.status.name() == 'CANCELLED'}"
+                              th:action="@{/manager/orders/{id}/assign(id=${o.id})}" method="post" class="d-flex gap-1">
+                            <select name="shipperId" class="form-select form-select-sm" required>
+                                <option value="">-- Chọn Shipper --</option>
+                                <option th:each="sh : ${shippers}" th:value="${sh.id}" th:text="${sh.fullName}"></option>
+                            </select>
+                            <input type="text" name="note" class="form-control form-control-sm" placeholder="Ghi chú">
+                            <button class="btn btn-sm btn-accent text-nowrap" type="submit"
+                                    th:text="${o.status.name() == 'RETURN_REFUND' ? 'Giao lại' : 'Giao đơn'}">Giao đơn</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white fw-semibold">Sản phẩm chờ duyệt</div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light"><tr><th>ID</th><th>Tên sản phẩm</th><th>Cửa hàng</th><th>Thao tác</th></tr></thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(products)}"><td colspan="4" class="text-center text-muted py-3">Không có sản phẩm chờ duyệt</td></tr>
+                <tr th:each="p : ${products}">
+                    <td th:text="${p.id}">1</td>
+                    <td th:text="${p.name}">SP</td>
+                    <td th:text="${p.store != null ? p.store.name : ''}">Shop</td>
+                    <td class="d-flex gap-1">
+                        <form th:action="@{/manager/products/{id}/status(id=${p.id})}" method="post">
+                            <input type="hidden" name="status" value="APPROVED">
+                            <button class="btn btn-sm btn-success" type="submit">Duyệt</button>
+                        </form>
+                        <form th:action="@{/manager/products/{id}/status(id=${p.id})}" method="post">
+                            <input type="hidden" name="status" value="BANNED">
+                            <button class="btn btn-sm btn-danger" type="submit">Từ chối</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</body>
+</html>

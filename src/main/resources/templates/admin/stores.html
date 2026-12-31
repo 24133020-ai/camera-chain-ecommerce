@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/dashboard-layout}">
+<body>
+<div layout:fragment="content">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="fw-bold mb-0">Quản lý Cửa hàng (Store)</h4>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/admin}">← Quay lại Dashboard</a>
+    </div>
+
+    <div class="mb-3 d-flex gap-2">
+        <a class="btn btn-sm btn-outline-dark" th:href="@{/admin/stores}">Tất cả</a>
+        <a class="btn btn-sm btn-outline-warning" th:href="@{/admin/stores(status='PENDING')}">Chờ duyệt</a>
+        <a class="btn btn-sm btn-outline-success" th:href="@{/admin/stores(status='APPROVED')}">Đang hoạt động</a>
+        <a class="btn btn-sm btn-outline-danger" th:href="@{/admin/stores(status='BANNED')}">Đã cấm</a>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr><th>ID</th><th>Tên cửa hàng</th><th>Chủ sở hữu</th><th>Cấp độ</th><th>Trạng thái</th><th>Thao tác</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="s : ${stores}">
+                    <td th:text="${s.id}">1</td>
+                    <td class="fw-semibold" th:text="${s.name}">Store</td>
+                    <td th:text="${s.owner != null ? s.owner.fullName : ''}">Owner</td>
+                    <td>
+                        <form th:action="@{/admin/stores/{id}/level(id=${s.id})}" method="post" class="d-flex gap-1">
+                            <select name="levelId" class="form-select form-select-sm" style="width:auto">
+                                <option th:each="lv : ${storeLevels}" th:value="${lv.id}" th:text="${lv.name}"
+                                        th:selected="${s.level != null && s.level.id == lv.id}"></option>
+                            </select>
+                            <button class="btn btn-sm btn-outline-primary" type="submit">Lưu</button>
+                        </form>
+                    </td>
+                    <td><span class="badge bg-secondary" th:text="${s.status}">PENDING</span></td>
+                    <td class="d-flex gap-1">
+                        <form th:action="@{/admin/stores/{id}/status(id=${s.id})}" method="post">
+                            <input type="hidden" name="status" value="APPROVED">
+                            <button class="btn btn-sm btn-success" type="submit">Duyệt</button>
+                        </form>
+                        <form th:action="@{/admin/stores/{id}/status(id=${s.id})}" method="post">
+                            <input type="hidden" name="status" value="BANNED">
+                            <button class="btn btn-sm btn-danger" type="submit">Cấm</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</body>
+</html>

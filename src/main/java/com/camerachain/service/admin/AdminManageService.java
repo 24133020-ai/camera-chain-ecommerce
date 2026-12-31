@@ -1,0 +1,49 @@
+package com.camerachain.service.admin;
+
+import com.camerachain.entity.*;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+public interface AdminManageService {
+    Map<String, Object> getDashboardStats();
+
+    List<User> listUsers(String keyword);
+    void toggleUserActive(Long userId);
+    void updateUserLevel(Long userId, Long levelId);
+
+    List<Store> listStores(StoreStatus status);
+    void updateStoreStatus(Long storeId, StoreStatus status);
+    void updateStoreLevel(Long storeId, Long levelId);
+
+    List<Product> listProducts(ProductStatus status);
+    void updateProductStatus(Long productId, ProductStatus status);
+
+    List<Category> listAllCategories();
+    void saveCategory(String name, String slug, Long parentId);
+    void toggleCategoryActive(Long categoryId);
+
+    List<Style> listAllStyles();
+    void saveStyle(String name);
+    void saveStyleValue(Long styleId, String value);
+    void toggleStyleActive(Long styleId);
+
+    List<Commission> listCommissions();
+    void saveCommission(String name, BigDecimal ratePercent, String description);
+
+    List<Voucher> listVouchers();
+    void saveVoucher(String code, DiscountType discountType, BigDecimal discountValue, BigDecimal minOrder, BigDecimal maxDiscount);
+    void toggleVoucherActive(Long voucherId);
+
+    List<Delivery> listDeliveries();
+    void saveDelivery(String name, String description, BigDecimal baseFee);
+    void toggleDeliveryActive(Long deliveryId);
+
+    List<Transaction> listTransactions();
+    List<UserLevel> listUserLevels();
+    List<StoreLevel> listStoreLevels();
+
+    List<Order> listOrdersForManager(OrderStatus status);
+    void assignOrderToShipper(Long orderId, Long shipperId, String note);
+    List<User> listShippers();
+}

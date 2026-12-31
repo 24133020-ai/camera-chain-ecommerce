@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/dashboard-layout}">
+<body>
+<div layout:fragment="content">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="fw-bold mb-0">Quản lý Danh mục & Thuộc tính</h4>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/admin}">← Quay lại Dashboard</a>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-white fw-semibold">Thêm Danh mục (Category)</div>
+                <div class="card-body">
+                    <form th:action="@{/admin/categories}" method="post" class="row g-2">
+                        <div class="col-md-5"><input type="text" name="name" class="form-control" placeholder="Tên danh mục" required></div>
+                        <div class="col-md-4"><input type="text" name="slug" class="form-control" placeholder="Slug (tùy chọn)"></div>
+                        <div class="col-md-3">
+                            <select name="parentId" class="form-select">
+                                <option value="">-- Gốc --</option>
+                                <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"></option>
+                            </select>
+                        </div>
+                        <div class="col-12"><button class="btn btn-accent btn-sm" type="submit">Thêm danh mục</button></div>
+                    </form>
+                </div>
+            </div>
+            <div class="card border-0 shadow-sm">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light"><tr><th>Tên</th><th>Slug</th><th>Cha</th><th>Trạng thái</th><th></th></tr></thead>
+                    <tbody>
+                    <tr th:each="c : ${categories}">
+                        <td th:text="${c.name}"></td>
+                        <td th:text="${c.slug}"></td>
+                        <td th:text="${c.parent != null ? c.parent.name : '-'}"></td>
+                        <td><span th:class="${!c.deleted ? 'badge bg-success' : 'badge bg-secondary'}" th:text="${!c.deleted ? 'Hiển thị' : 'Đã ẩn'}"></span></td>
+                        <td>
+                            <form th:action="@{/admin/categories/{id}/toggle(id=${c.id})}" method="post">
+                                <button class="btn btn-sm btn-outline-dark" type="submit" th:text="${!c.deleted ? 'Ẩn' : 'Khôi phục'}"></button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-white fw-semibold">Thêm Thuộc tính (Style)</div>
+                <div class="card-body">
+                    <form th:action="@{/admin/styles}" method="post" class="d-flex gap-2">
+                        <input type="text" name="name" class="form-control" placeholder="VD: Ngàm ống kính, Màu sắc..." required>
+                        <button class="btn btn-accent btn-sm text-nowrap" type="submit">Thêm thuộc tính</button>
+                    </form>
+                </div>
+            </div>
+            <div class="card border-0 shadow-sm">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light"><tr><th>Thuộc tính</th><th>Thêm giá trị</th><th>Trạng thái</th><th></th></tr></thead>
+                    <tbody>
+                    <tr th:each="st : ${styles}">
+                        <td class="fw-semibold" th:text="${st.name}"></td>
+                        <td>
+                            <form th:action="@{/admin/styles/{id}/values(id=${st.id})}" method="post" class="d-flex gap-1">
+                                <input type="text" name="value" class="form-control form-control-sm" placeholder="Giá trị mới" required>
+                                <button class="btn btn-sm btn-outline-primary" type="submit">+</button>
+                            </form>
+                        </td>
+                        <td><span th:class="${!st.deleted ? 'badge bg-success' : 'badge bg-secondary'}" th:text="${!st.deleted ? 'Hoạt động' : 'Đã ẩn'}"></span></td>
+                        <td>
+                            <form th:action="@{/admin/styles/{id}/toggle(id=${st.id})}" method="post">
+                                <button class="btn btn-sm btn-outline-dark" type="submit" th:text="${!st.deleted ? 'Ẩn' : 'Khôi phục'}"></button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

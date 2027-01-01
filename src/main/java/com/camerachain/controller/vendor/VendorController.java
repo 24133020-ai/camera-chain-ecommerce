@@ -242,6 +242,7 @@ public class VendorController {
         stores.requireOwner(me.getId(), storeId);
         select(me, storeId, model);
         model.addAttribute("transactions", finance.wallet(me.getId(), storeId, page(page)));
+        model.addAttribute("pendingWithdrawals", finance.pendingWithdrawals(me.getId(), storeId));
         return "vendor/wallet";
     }
 

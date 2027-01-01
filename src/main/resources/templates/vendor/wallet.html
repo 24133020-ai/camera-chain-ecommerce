@@ -6,7 +6,11 @@
 <div layout:fragment="content">
     <div th:replace="~{vendor/fragments :: navigation}"></div>
     <h1 class="h3 mb-3">Ví cửa hàng</h1>
-    <div class="card card-body mb-3"><span>Số dư khả dụng</span><strong class="fs-4" th:text="${shop.wallet} + ' ₫'"></strong></div>
+    <div class="card card-body mb-3">
+        <span>Số dư khả dụng</span>
+        <strong class="fs-4" th:text="${#numbers.formatDecimal(shop.wallet ?: 0, 1, 'POINT', 0, 'COMMA')} + ' ₫'"></strong>
+        <span class="text-muted" th:text="'Rút tiền đang chờ duyệt ' + ${#numbers.formatDecimal(pendingWithdrawals, 1, 'POINT', 0, 'COMMA')} + ' ₫'"></span>
+    </div>
     <form method="post" class="card card-body mb-3" th:action="@{/vendor/wallet/withdraw(storeId=${shop.id})}">
         <h2 class="h5">Yêu cầu rút tiền</h2>
         <div class="row g-3">
@@ -15,10 +19,28 @@
         </div>
         <div class="mt-3"><button class="btn btn-accent">Gửi yêu cầu</button></div>
     </form>
-    <div class="table-responsive"><table class="table"><thead><tr><th>Thời gian</th><th>Loại</th><th>Số tiền</th><th>Trạng thái</th></tr></thead>
+    <div class="table-responsive"><table class="table"><thead><tr><th>Thời gian</th><th>Loại</th><th>Số tiền</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
         <tbody><tr th:each="entry : ${transactions}">
-            <td th:text="${#temporals.format(entry.createdAt, 'dd/MM/yyyy HH:mm')}"></td><td th:text="${entry.type}"></td>
-            <td th:text="${entry.amount} + ' ₫'"></td><td th:text="${entry.status}"></td>
+            <td th:text="${#temporals.format(entry.createdAt, 'dd/MM/yyyy HH:mm')}"></td>
+            <td th:switch="${entry.type}">
+                <span th:case="'SALE'">Tiền bán hàng</span>
+                <span th:case="'COMMISSION'">Hoa hồng</span>
+                <span th:case="'SALE_REVERSAL'">Điều chỉnh tiền bán hàng</span>
+                <span th:case="'WITHDRAW'">Rút tiền</span>
+                <span th:case="'REFUND'">Hoàn tiền cho khách</span>
+                <span th:case="'PAYMENT'">Thanh toán</span>
+                <span th:case="'PAYMENT_DUPLICATE'">Thanh toán trùng</span>
+                <span th:case="*" th:text="${entry.type}"></span>
+            </td>
+            <td class="text-nowrap" th:with="debit=${entry.type == 'COMMISSION' or entry.type == 'SALE_REVERSAL' or (entry.type == 'WITHDRAW' and (entry.status == 'PENDING' or entry.status == 'SUCCESS'))}"
+                th:text="${(entry.type == 'SALE' ? '+' : (debit ? '−' : '')) + #numbers.formatDecimal(entry.amount ?: 0, 1, 'POINT', 0, 'COMMA') + ' ₫'}"></td>
+            <td th:switch="${entry.status}">
+                <span th:case="'PENDING'" th:text="${entry.type == 'WITHDRAW' ? 'Chờ duyệt' : 'Chờ đối soát'}"></span>
+                <span th:case="'SUCCESS'">Hoàn tất</span>
+                <span th:case="'REJECTED'">Từ chối</span>
+                <span th:case="*" th:text="${entry.status}"></span>
+            </td>
+            <td class="text-break" th:text="${entry.note ?: '—'}"></td>
         </tr></tbody></table></div>
     <nav class="d-flex gap-2" aria-label="Trang giao dịch">
         <a class="btn btn-sm btn-outline-secondary" th:if="${transactions.hasPrevious()}" th:href="@{/vendor/wallet(storeId=${shop.id},page=${transactions.number - 1})}">Trước</a>

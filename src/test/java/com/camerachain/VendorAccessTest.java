@@ -18,6 +18,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -46,6 +49,7 @@ class VendorAccessTest {
     @Autowired OrderService checkout;
     @Autowired JwtTokenProvider jwt;
     @Autowired CustomUserDetailsService details;
+    @Autowired PlatformTransactionManager transactionManager;
 
     @Test
     void screensRespectRoleAndShopOwnership() throws Exception {
@@ -96,6 +100,21 @@ class VendorAccessTest {
     }
 
     @Test
+    void savingShopProfileDoesNotOverwriteWalletCredit() {
+        Long storeId = shop("vendor1").getId();
+        BigDecimal previous = stores.findById(storeId).orElseThrow().getWallet();
+        TransactionTemplate profile = new TransactionTemplate(transactionManager);
+        TransactionTemplate credit = new TransactionTemplate(transactionManager);
+        credit.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        profile.executeWithoutResult(outer -> {
+            Store editing = stores.findById(storeId).orElseThrow();
+            credit.executeWithoutResult(inner -> stores.adjustWallet(storeId, BigDecimal.TEN));
+            editing.setBio("Thông tin cửa hàng cập nhật trong lúc ví được cộng");
+        });
+        assertThat(stores.findById(storeId).orElseThrow().getWallet()).isEqualByComparingTo(previous.add(BigDecimal.TEN));
+    }
+
+    @Test
     void shopVoucherAndWithdrawalFollowTheShopAndItsBalance() throws Exception {
         Store first = shop("vendor1");
         Store second = shop("vendor2");
@@ -126,6 +145,17 @@ class VendorAccessTest {
         assertThat(stores.findById(first.getId()).orElseThrow().getWallet()).isEqualByComparingTo(wallet.subtract(BigDecimal.valueOf(1000)));
         assertThat(transactions.findWalletEntries(first.getId(), org.springframework.data.domain.PageRequest.of(0, 10)))
                 .anyMatch(entry -> entry.getType().equals("WITHDRAW") && entry.getStatus().equals("PENDING"));
+        assertThat(transactions.sumPendingWithdrawals(first.getId())).contains(BigDecimal.valueOf(1000));
+        mvc.perform(get("/vendor/wallet").param("storeId", first.getId().toString()).header("Authorization", token("vendor1")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Rút tiền đang chờ duyệt")));
+        BigDecimal after = stores.findById(first.getId()).orElseThrow().getWallet();
+        mvc.perform(post("/vendor/wallet/withdraw").param("storeId", first.getId().toString())
+                        .param("amount", after.add(BigDecimal.ONE).toPlainString()).param("bankDetails", "Tài khoản mẫu")
+                        .header("Authorization", token("vendor1")))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error"));
+        assertThat(stores.findById(first.getId()).orElseThrow().getWallet()).isEqualByComparingTo(after);
+        assertThat(transactions.sumPendingWithdrawals(first.getId())).contains(BigDecimal.valueOf(1000));
         mvc.perform(get("/vendor/wallet").param("storeId", second.getId().toString()).header("Authorization", token("vendor1")))
                 .andExpect(status().isNotFound());
     }

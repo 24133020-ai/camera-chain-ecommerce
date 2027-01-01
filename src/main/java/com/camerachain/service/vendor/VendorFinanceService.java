@@ -85,6 +85,11 @@ public class VendorFinanceService {
         return transactions.findWalletEntries(storeId, page);
     }
 
+    public BigDecimal pendingWithdrawals(Long userId, Long storeId) {
+        access.requireOwner(userId, storeId);
+        return transactions.sumPendingWithdrawals(storeId).orElse(BigDecimal.ZERO);
+    }
+
     @Transactional
     public void withdraw(Long userId, Long storeId, Withdrawal form) {
         Store store = access.requireOwner(userId, storeId);

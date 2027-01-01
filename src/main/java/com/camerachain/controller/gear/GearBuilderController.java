@@ -27,12 +27,24 @@ public class GearBuilderController {
                               @AuthenticationPrincipal AppUserDetails me,
                               Model model) {
         GearCompatibilityResult result = compatibilityService.evaluate(req);
-        model.addAttribute("bodies", compatibilityService.listByType(ComponentType.BODY));
-        model.addAttribute("lenses", compatibilityService.listByType(ComponentType.LENS));
-        model.addAttribute("adapters", compatibilityService.listByType(ComponentType.ADAPTER));
-        model.addAttribute("flashes", compatibilityService.listByType(ComponentType.FLASH));
-        model.addAttribute("filters", compatibilityService.listByType(ComponentType.FILTER));
-        model.addAttribute("accessories", compatibilityService.listByType(ComponentType.ACCESSORY));
+        var bodies = compatibilityService.listByType(ComponentType.BODY);
+        var lenses = compatibilityService.listByType(ComponentType.LENS);
+        var adapters = compatibilityService.listByType(ComponentType.ADAPTER);
+        var flashes = compatibilityService.listByType(ComponentType.FLASH);
+        var filters = compatibilityService.listByType(ComponentType.FILTER);
+        var accessories = compatibilityService.listByType(ComponentType.ACCESSORY);
+        model.addAttribute("bodies", bodies);
+        model.addAttribute("lenses", lenses);
+        model.addAttribute("adapters", adapters);
+        model.addAttribute("flashes", flashes);
+        model.addAttribute("filters", filters);
+        model.addAttribute("accessories", accessories);
+        model.addAttribute("selBody", findSelected(bodies, req.getBodyId()));
+        model.addAttribute("selLens", findSelected(lenses, req.getLensId()));
+        model.addAttribute("selAdapter", findSelected(adapters, req.getAdapterId()));
+        model.addAttribute("selFlash", findSelected(flashes, req.getFlashId()));
+        model.addAttribute("selFilter", findSelected(filters, req.getFilterId()));
+        model.addAttribute("selAccessory", findSelected(accessories, req.getAccessoryId()));
         model.addAttribute("result", result);
         if (me != null) {
             model.addAttribute("savedBuilds", compatibilityService.getUserBuilds(me.getId()));
@@ -103,6 +115,11 @@ public class GearBuilderController {
             ra.addFlashAttribute("error", ex.getMessage());
             return redirectWithParams(req);
         }
+    }
+
+    private com.camerachain.entity.ProductCameraSpec findSelected(java.util.List<com.camerachain.entity.ProductCameraSpec> list, Long id) {
+        if (id == null) return null;
+        return list.stream().filter(s -> id.equals(s.getProduct().getId())).findFirst().orElse(null);
     }
 
     private String redirectWithParams(GearBuildRequest r) {

@@ -20,6 +20,7 @@ public class VendorProductService {
     public static final List<String> MOUNTS = List.of("Sony E", "Canon RF", "Canon EF", "Nikon Z", "Nikon F", "Fuji X");
     public static final List<String> SENSORS = List.of("Full-Frame", "APS-C", "Micro Four Thirds");
     public static final List<String> SHOES = List.of("Sony MI", "Canon", "Nikon", "Fuji", "Universal");
+    public static final List<String> CARD_SLOTS = List.of("SD UHS-I", "SD UHS-II", "CFexpress Type A", "CFexpress Type B");
 
     private final StoreService stores;
     private final ProductRepository products;
@@ -111,17 +112,47 @@ public class VendorProductService {
         spec.setTargetMount(allowed(form.targetMount(), MOUNTS));
         spec.setSensorFormat(allowed(form.sensorFormat(), SENSORS));
         spec.setHotShoeType(allowed(form.hotShoeType(), SHOES));
-        if (spec.getComponentType() == ComponentType.ADAPTER
-                && (spec.getLensMount() == null || spec.getTargetMount() == null)) {
-            throw new BusinessException("Ngàm chuyển cần có ngàm phía ống kính và phía thân máy");
-        }
         spec.setFilterThreadMm(form.filterThreadMm());
-        spec.setBatteryCode(blankToNull(form.batteryCode()));
-        spec.setCardSlotType(blankToNull(form.cardSlotType()));
+        String battery = blankToNull(form.batteryCode());
+        spec.setBatteryCode(battery == null ? null : battery.toUpperCase(Locale.ROOT)
+                .replaceAll("\\s*-\\s*", "-").replaceAll("\\s+", "-"));
+        spec.setCardSlotType(allowed(form.cardSlotType(), CARD_SLOTS));
         spec.setFocalLength(blankToNull(form.focalLength()));
         spec.setMaxAperture(blankToNull(form.maxAperture()));
         spec.setWeightGram(form.weightGram());
+        validateSpec(spec);
         product.setSpec(spec);
+    }
+
+    private void validateSpec(ProductCameraSpec spec) {
+        switch (spec.getComponentType()) {
+            case BODY -> {
+                if (spec.getLensMount() == null || spec.getSensorFormat() == null
+                        || spec.getBatteryCode() == null || spec.getCardSlotType() == null) {
+                    throw new BusinessException("Thân máy cần có ngàm, cảm biến, mã pin và chuẩn thẻ nhớ");
+                }
+            }
+            case LENS -> {
+                if (spec.getLensMount() == null || spec.getSensorFormat() == null) {
+                    throw new BusinessException("Ống kính cần có ngàm và độ phủ cảm biến");
+                }
+            }
+            case ADAPTER -> {
+                if (spec.getLensMount() == null || spec.getTargetMount() == null
+                        || spec.getLensMount().equals(spec.getTargetMount())) {
+                    throw new BusinessException("Ngàm chuyển cần có hai loại ngàm khác nhau");
+                }
+            }
+            case FILTER -> {
+                if (spec.getFilterThreadMm() == null || spec.getFilterThreadMm() <= 0) {
+                    throw new BusinessException("Kính lọc cần có đường kính lớn hơn 0");
+                }
+            }
+            case FLASH -> {
+                if (spec.getHotShoeType() == null) throw new BusinessException("Đèn flash cần có loại chân đèn");
+            }
+            case ACCESSORY -> { }
+        }
     }
 
     private void appendImages(Product product, List<MultipartFile> uploads) {

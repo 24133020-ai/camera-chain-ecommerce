@@ -30,25 +30,34 @@
                 <option value="">Chọn nhóm</option><option th:each="item : ${types}" th:value="${item}" th:text="${item}" th:selected="${spec.componentType == item}"></option>
             </select></label>
             <label class="col-md-6">Thương hiệu<input class="form-control" name="brand" maxlength="60" th:value="${spec.brand}" required></label>
-            <label class="col-md-4">Ngàm ống kính<select class="form-select" name="lensMount"><option value="">Không áp dụng</option>
+            <label class="col-md-4" data-components="BODY LENS ADAPTER">Ngàm ống kính<select class="form-select" name="lensMount"><option value="">Không áp dụng</option>
                 <option th:each="item : ${mounts}" th:value="${item}" th:text="${item}" th:selected="${spec.lensMount == item}"></option>
             </select></label>
-            <label class="col-md-4">Ngàm phía thân máy (adapter)<select class="form-select" name="targetMount"><option value="">Không áp dụng</option>
+            <label class="col-md-4" data-components="ADAPTER">Ngàm phía thân máy (adapter)<select class="form-select" name="targetMount"><option value="">Không áp dụng</option>
                 <option th:each="item : ${mounts}" th:value="${item}" th:text="${item}" th:selected="${spec.targetMount == item}"></option>
             </select></label>
-            <label class="col-md-4">Cảm biến / độ phủ<select class="form-select" name="sensorFormat"><option value="">Không áp dụng</option>
+            <label class="col-md-4" data-components="BODY LENS">Cảm biến / độ phủ<select class="form-select" name="sensorFormat"><option value="">Không áp dụng</option>
                 <option th:each="item : ${sensors}" th:value="${item}" th:text="${item}" th:selected="${spec.sensorFormat == item}"></option>
             </select></label>
-            <label class="col-md-4">Chân đèn flash<select class="form-select" name="hotShoeType"><option value="">Không áp dụng</option>
+            <label class="col-md-4" data-components="BODY FLASH">Chân đèn flash<select class="form-select" name="hotShoeType"><option value="">Không áp dụng</option>
                 <option th:each="item : ${shoes}" th:value="${item}" th:text="${item}" th:selected="${spec.hotShoeType == item}"></option>
             </select></label>
-            <label class="col-md-4">Đường kính filter (mm)<input class="form-control" name="filterThreadMm" type="number" min="1" th:value="${spec.filterThreadMm}"></label>
-            <label class="col-md-4">Mã pin<input class="form-control" name="batteryCode" maxlength="40" th:value="${spec.batteryCode}"></label>
-            <label class="col-md-4">Chuẩn thẻ nhớ<input class="form-control" name="cardSlotType" maxlength="40" th:value="${spec.cardSlotType}"></label>
-            <label class="col-md-4">Tiêu cự<input class="form-control" name="focalLength" maxlength="40" th:value="${spec.focalLength}"></label>
-            <label class="col-md-4">Khẩu độ tối đa<input class="form-control" name="maxAperture" maxlength="20" th:value="${spec.maxAperture}"></label>
+            <label class="col-md-4" data-components="LENS FILTER">Đường kính filter (mm)<input class="form-control" name="filterThreadMm" type="number" min="1" th:value="${spec.filterThreadMm}"></label>
+            <label class="col-md-4" data-components="BODY ACCESSORY">Mã pin<input class="form-control" name="batteryCode" list="battery-codes" maxlength="40" th:value="${spec.batteryCode}"></label>
+            <label class="col-md-4" data-components="BODY ACCESSORY">Chuẩn thẻ nhớ<select class="form-select" name="cardSlotType">
+                <option value="">Chọn chuẩn thẻ</option>
+                <option th:each="slot : ${cardSlots}" th:value="${slot}" th:text="${slot}" th:selected="${spec.cardSlotType == slot}"></option>
+            </select></label>
+            <label class="col-md-4" data-components="LENS">Tiêu cự<input class="form-control" name="focalLength" maxlength="40" th:value="${spec.focalLength}"></label>
+            <label class="col-md-4" data-components="LENS">Khẩu độ tối đa<input class="form-control" name="maxAperture" maxlength="20" th:value="${spec.maxAperture}"></label>
             <label class="col-md-4">Trọng lượng (g)<input class="form-control" name="weightGram" type="number" min="1" th:value="${spec.weightGram}"></label>
         </div>
+        <datalist id="battery-codes">
+            <option value="NP-FZ100"></option><option value="NP-FW50"></option><option value="NP-W235"></option>
+            <option value="LP-E6N"></option><option value="LP-E6NH"></option><option value="LP-E17"></option>
+        </datalist>
+        <p class="small text-muted mt-3 mb-0">Chân flash của thân máy và đường kính filter của ống kính có thể bỏ trống.
+            Gear Builder sẽ bỏ qua các thông số chưa nhập.</p>
         <div class="mt-3"><button class="btn btn-accent">Lưu sản phẩm</button></div>
     </form>
     <div class="d-flex gap-3 flex-wrap mt-3" th:if="${product.id != null}">
@@ -58,6 +67,21 @@
             <button class="btn btn-sm btn-outline-danger">Gỡ ảnh</button>
         </form>
     </div>
+    <script>
+        (() => {
+            const component = document.querySelector('[name="componentType"]');
+            const fields = document.querySelectorAll('[data-components]');
+            function update() {
+                for (const field of fields) {
+                    const visible = field.dataset.components.split(' ').includes(component.value);
+                    field.hidden = !visible;
+                    field.querySelector('input, select').disabled = !visible;
+                }
+            }
+            component.addEventListener('change', update);
+            update();
+        })();
+    </script>
 </div>
 </body>
 </html>

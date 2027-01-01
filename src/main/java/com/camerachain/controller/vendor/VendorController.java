@@ -125,6 +125,7 @@ public class VendorController {
         model.addAttribute("mounts", VendorProductService.MOUNTS);
         model.addAttribute("sensors", VendorProductService.SENSORS);
         model.addAttribute("shoes", VendorProductService.SHOES);
+        model.addAttribute("cardSlots", VendorProductService.CARD_SLOTS);
         return "vendor/product";
     }
 

@@ -9,15 +9,15 @@
     <nav class="nav nav-pills mb-3" aria-label="Lọc trạng thái">
         <a class="nav-link" th:classappend="${status == null ? 'active' : ''}" th:href="@{/vendor/orders(storeId=${shop.id})}">Tất cả</a>
         <a class="nav-link" th:each="state : ${statuses}" th:classappend="${status == state ? 'active' : ''}"
-           th:href="@{/vendor/orders(storeId=${shop.id},status=${state})}" th:text="${state}"></a>
+           th:href="@{/vendor/orders(storeId=${shop.id},status=${state})}" ><th:block th:replace="~{vendor/fragments :: stateLabel(${state.name()})}"></th:block></a>
     </nav>
     <p th:if="${orders.empty}" class="text-muted">Không có đơn hàng trong mục này.</p>
     <div class="table-responsive"><table class="table align-middle">
         <thead><tr><th>Mã đơn</th><th>Người nhận</th><th>Trạng thái</th><th>Thanh toán</th><th>Tổng</th></tr></thead>
         <tbody><tr th:each="entry : ${orders}">
             <td><a th:href="@{/vendor/orders/{id}(id=${entry.id},storeId=${shop.id})}" th:text="'#' + ${entry.id}"></a></td>
-            <td th:text="${entry.recipientName}"></td><td th:text="${entry.status}"></td>
-            <td th:text="${entry.paymentMethod + ' · ' + entry.paymentStatus}"></td><td th:text="${entry.total} + ' ₫'"></td>
+            <td th:text="${entry.recipientName}"></td><td><th:block th:replace="~{vendor/fragments :: stateLabel(${entry.status.name()})}"></th:block></td>
+            <td><span th:text="${entry.paymentMethod}"></span> · <th:block th:replace="~{vendor/fragments :: stateLabel(${entry.paymentStatus.name()})}"></th:block></td><td><th:block th:replace="~{vendor/fragments :: money(${entry.total})}"></th:block></td>
         </tr></tbody>
     </table></div>
     <nav class="d-flex gap-2" aria-label="Trang đơn hàng">

@@ -103,20 +103,54 @@
     </div>
 
     <div class="row g-3 mb-4">
-        <div class="col-lg-4">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-header bg-white fw-semibold"><i class="bi bi-credit-card me-1"></i>Giao dịch gần đây</div>
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span class="fw-semibold"><i class="bi bi-credit-card me-1"></i>Giao dịch gần đây</span>
+                    <form th:action="@{/admin}" method="get" class="d-flex flex-wrap gap-2">
+                        <input type="hidden" th:each="name : ${ {'period', 'fromDate', 'toDate'} }" th:if="${param.containsKey(name)}"
+                               th:name="${name}" th:value="${param.get(name)}">
+                        <select name="txType" class="form-select form-select-sm" style="width:auto" aria-label="Loại giao dịch">
+                            <option value="">Tất cả loại</option>
+                            <option value="WITHDRAW" th:selected="${txType == 'WITHDRAW'}">Rút tiền</option>
+                            <option value="SALE" th:selected="${txType == 'SALE'}">Tiền bán hàng</option>
+                            <option value="COMMISSION" th:selected="${txType == 'COMMISSION'}">Hoa hồng</option>
+                            <option value="PAYMENT" th:selected="${txType == 'PAYMENT'}">Thanh toán</option>
+                            <option value="REFUND" th:selected="${txType == 'REFUND'}">Hoàn tiền</option>
+                        </select>
+                        <select name="txStatus" class="form-select form-select-sm" style="width:auto" aria-label="Trạng thái giao dịch">
+                            <option value="">Tất cả trạng thái</option>
+                            <option value="PENDING" th:selected="${txStatus == 'PENDING'}">Đang chờ</option>
+                            <option value="SUCCESS" th:selected="${txStatus == 'SUCCESS'}">Hoàn tất</option>
+                            <option value="REJECTED" th:selected="${txStatus == 'REJECTED'}">Từ chối</option>
+                        </select>
+                        <button class="btn btn-sm btn-dark" type="submit">Lọc</button>
+                    </form>
+                </div>
                 <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0 small">
-                            <thead class="table-light"><tr><th>ID</th><th>Số tiền</th><th>Loại</th><th>Trạng thái</th></tr></thead>
+                    <div class="table-responsive" style="max-height: 420px;">
+                        <table class="table table-hover align-middle mb-0 small">
+                            <thead class="table-light"><tr><th>ID</th><th>Cửa hàng</th><th>Số tiền</th><th>Loại</th><th>Trạng thái</th><th>Ghi chú</th><th>Xử lý</th></tr></thead>
                             <tbody>
-                            <tr th:if="${#lists.isEmpty(transactions)}"><td colspan="4" class="text-center text-muted py-3">Chưa có giao dịch</td></tr>
+                            <tr th:if="${#lists.isEmpty(transactions)}"><td colspan="7" class="text-center text-muted py-3">Chưa có giao dịch</td></tr>
                             <tr th:each="t : ${transactions}">
                                 <td th:text="${t.id}">1</td>
-                                <td th:text="${t.amount}">0</td>
+                                <td th:text="${t.store != null ? t.store.name : '—'}">Shop</td>
+                                <td class="text-nowrap" th:text="${#numbers.formatDecimal(t.amount ?: 0, 0, 'COMMA', 0, 'POINT')} + ' ₫'">0</td>
                                 <td th:text="${t.type}">PAYMENT</td>
                                 <td><span class="badge bg-secondary" th:text="${t.status}">SUCCESS</span></td>
+                                <td class="text-break" th:text="${t.note ?: '—'}"></td>
+                                <td>
+                                    <div th:if="${t.status == 'PENDING' && t.type == 'WITHDRAW'}" class="d-flex flex-wrap gap-1">
+                                        <form th:action="@{/admin/transactions/{id}/approve(id=${t.id})}" method="post">
+                                            <button class="btn btn-sm btn-success" type="submit">Duyệt</button>
+                                        </form>
+                                        <form th:action="@{/admin/transactions/{id}/reject(id=${t.id})}" method="post" class="d-flex gap-1">
+                                            <input name="reason" class="form-control form-control-sm" maxlength="200" placeholder="Lý do từ chối" aria-label="Lý do từ chối" required>
+                                            <button class="btn btn-sm btn-danger text-nowrap" type="submit">Từ chối</button>
+                                        </form>
+                                    </div>
+                                </td>
                             </tr>
                             </tbody>
                         </table>
@@ -124,7 +158,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-lg-4">
+        <div class="col-lg-6">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-header bg-white fw-semibold"><i class="bi bi-shop me-1"></i>Top Cửa hàng nổi bật</div>
                 <div class="card-body p-0">
@@ -141,7 +175,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-lg-4">
+        <div class="col-lg-6">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-header bg-white fw-semibold"><i class="bi bi-fire accent me-1"></i>Top Sản phẩm nổi bật</div>
                 <div class="card-body p-0">

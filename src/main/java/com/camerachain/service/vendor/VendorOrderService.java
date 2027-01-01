@@ -5,12 +5,12 @@ import com.camerachain.repository.*;
 import com.camerachain.service.BusinessException;
 import com.camerachain.service.NotFoundException;
 import com.camerachain.service.checkout.OrderService;
+import com.camerachain.service.shipper.ShipperService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,14 +22,17 @@ public class VendorOrderService {
     private final UserRepository users;
     private final ShipperAssignmentRepository assignments;
     private final OrderService checkout;
+    private final ShipperService shippers;
 
     public VendorOrderService(StoreService stores, OrderRepository orders, UserRepository users,
-                              ShipperAssignmentRepository assignments, OrderService checkout) {
+                              ShipperAssignmentRepository assignments, OrderService checkout,
+                              ShipperService shippers) {
         this.stores = stores;
         this.orders = orders;
         this.users = users;
         this.assignments = assignments;
         this.checkout = checkout;
+        this.shippers = shippers;
     }
 
     public Page<Order> list(Long userId, Long storeId, OrderStatus status, Pageable page) {
@@ -75,16 +78,7 @@ public class VendorOrderService {
     @Transactional
     public void assign(Long userId, Long storeId, Long orderId, Long shipperId) {
         Order order = checkLockedOrder(userId, storeId, orderId);
-        if (order.getStatus() != OrderStatus.CONFIRMED) throw new BusinessException("Chỉ phân công đơn đã xác nhận");
-        User shipper = users.findById(shipperId)
-                .filter(user -> user.isEnabled() && !user.isLocked() && user.getRole().getName() == RoleName.SHIPPER)
-                .orElseThrow(() -> new BusinessException("Tài khoản giao hàng không hợp lệ"));
-        ShipperAssignment assignment = assignments.findFirstByOrderIdOrderByIdDesc(orderId)
-                .orElseGet(ShipperAssignment::new);
-        assignment.setOrder(order);
-        assignment.setShipper(shipper);
-        assignment.setAssignedAt(LocalDateTime.now());
-        assignments.save(assignment);
+        shippers.assign(order, shipperId, null);
     }
 
     private Order checkLockedOrder(Long userId, Long storeId, Long orderId) {

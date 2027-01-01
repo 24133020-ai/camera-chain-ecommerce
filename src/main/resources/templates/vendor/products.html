@@ -11,8 +11,8 @@
     <div class="table-responsive"><table class="table align-middle">
         <thead><tr><th>Sản phẩm</th><th>Giá</th><th>Tồn kho</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
         <tbody><tr th:each="entry : ${products}">
-            <td th:text="${entry.name}"></td><td th:text="${entry.currentPrice} + ' ₫'"></td>
-            <td th:text="${entry.stock}"></td><td th:text="${entry.status + (entry.active ? '' : ' · Đã ẩn')}"></td>
+            <td th:text="${entry.name}"></td><td><th:block th:replace="~{vendor/fragments :: money(${entry.currentPrice})}"></th:block></td>
+            <td th:text="${entry.stock}"></td><td><th:block th:replace="~{vendor/fragments :: stateLabel(${entry.status.name()})}"></th:block><span th:unless="${entry.active}"> · Đã ẩn</span></td>
             <td><div class="d-flex gap-2">
                 <a class="btn btn-sm btn-outline-dark" th:href="@{/vendor/products/edit(storeId=${shop.id},productId=${entry.id})}">Sửa</a>
                 <form method="post" th:action="@{/vendor/products/{id}/visibility(id=${entry.id},storeId=${shop.id})}">

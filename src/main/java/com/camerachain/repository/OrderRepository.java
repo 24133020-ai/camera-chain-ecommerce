@@ -5,6 +5,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
+import java.time.LocalDateTime;
 import java.util.*;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
@@ -12,8 +13,9 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Page<Order> findByStoreIdAndStatusOrderByCreatedAtDesc(Long storeId, OrderStatus status, Pageable page);
     Optional<Order> findByIdAndStoreId(Long id, Long storeId);
 
-    @Query("select o.status as status, count(o) as total from Order o where o.store.id = :storeId group by o.status")
-    List<StatusCount> countByStatus(Long storeId);
+    @Query("select o.status as status, count(o) as total from Order o where o.store.id = :storeId "
+            + "and o.createdAt >= :from and o.createdAt < :until group by o.status")
+    List<StatusCount> countByStatus(Long storeId, LocalDateTime from, LocalDateTime until);
 
     interface StatusCount {
         OrderStatus getStatus();

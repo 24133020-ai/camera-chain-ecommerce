@@ -18,7 +18,7 @@
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
-                <tr><th>ID</th><th>Tên cửa hàng</th><th>Chủ sở hữu</th><th>Cấp độ</th><th>Trạng thái</th><th>Thao tác</th></tr>
+                <tr><th>ID</th><th>Tên cửa hàng</th><th>Chủ sở hữu</th><th>Cấp độ</th><th>Manager</th><th>Trạng thái</th><th>Thao tác</th></tr>
                 </thead>
                 <tbody>
                 <tr th:each="s : ${stores}">
@@ -30,6 +30,17 @@
                             <select name="levelId" class="form-select form-select-sm" style="width:auto">
                                 <option th:each="lv : ${storeLevels}" th:value="${lv.id}" th:text="${lv.name}"
                                         th:selected="${s.level != null && s.level.id == lv.id}"></option>
+                            </select>
+                            <button class="btn btn-sm btn-outline-primary" type="submit">Lưu</button>
+                        </form>
+                    </td>
+                    <td>
+                        <form th:action="@{/admin/stores/{id}/manager(id=${s.id})}" method="post" class="d-flex gap-1">
+                            <select name="managerId" class="form-select form-select-sm" style="width:auto" aria-label="Manager của cửa hàng" required>
+                                <option value="" th:if="${s.manager == null or s.manager.locked or !s.manager.enabled or s.manager.role.name.name() != 'MANAGER'}"
+                                        th:text="${s.manager == null ? 'Chưa gán' : s.manager.fullName + ' (không hoạt động)'}"></option>
+                                <option th:each="m : ${managers}" th:value="${m.id}" th:text="${m.fullName}"
+                                        th:selected="${s.manager != null && s.manager.id == m.id}"></option>
                             </select>
                             <button class="btn btn-sm btn-outline-primary" type="submit">Lưu</button>
                         </form>

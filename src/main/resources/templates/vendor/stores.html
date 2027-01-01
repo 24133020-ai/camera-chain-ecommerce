@@ -9,7 +9,7 @@
     <a class="btn btn-accent mb-3" th:href="@{/vendor/register}">Đăng ký cửa hàng</a>
     <div class="list-group">
         <a class="list-group-item list-group-item-action d-flex justify-content-between" th:each="entry : ${shops}"
-           th:href="@{/vendor(storeId=${entry.id})}"><span th:text="${entry.name}"></span><span th:text="${entry.status}"></span></a>
+           th:href="@{/vendor(storeId=${entry.id})}"><span th:text="${entry.name}"></span><th:block th:replace="~{vendor/fragments :: stateLabel(${entry.status.name()})}"></th:block></a>
         <p class="text-muted" th:if="${shops.isEmpty()}">Bạn chưa có cửa hàng.</p>
     </div>
 </div>

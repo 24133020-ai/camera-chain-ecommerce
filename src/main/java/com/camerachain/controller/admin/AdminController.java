@@ -22,10 +22,28 @@ public class AdminController {
     @GetMapping
     public String dashboard(@RequestParam(defaultValue = "month") String period,
                             @RequestParam(required = false) LocalDate fromDate,
-                            @RequestParam(required = false) LocalDate toDate, Model model) {
+                            @RequestParam(required = false) LocalDate toDate,
+                            @RequestParam(required = false) String txType,
+                            @RequestParam(required = false) String txStatus, Model model) {
         model.addAttribute("stats", adminService.getDashboardStats(period, fromDate, toDate));
-        model.addAttribute("transactions", adminService.listTransactions());
+        model.addAttribute("transactions", adminService.listTransactions(txType, txStatus));
+        model.addAttribute("txType", txType);
+        model.addAttribute("txStatus", txStatus);
         return "admin/admin-dashboard";
+    }
+
+    @PostMapping("/transactions/{id}/approve")
+    public String approveWithdrawal(@PathVariable Long id, RedirectAttributes ra) {
+        adminService.approveWithdrawal(id);
+        ra.addFlashAttribute("success", "Đã duyệt yêu cầu rút tiền.");
+        return "redirect:/admin";
+    }
+
+    @PostMapping("/transactions/{id}/reject")
+    public String rejectWithdrawal(@PathVariable Long id, @RequestParam String reason, RedirectAttributes ra) {
+        adminService.rejectWithdrawal(id, reason);
+        ra.addFlashAttribute("success", "Đã từ chối yêu cầu rút tiền và hoàn lại số dư ví.");
+        return "redirect:/admin";
     }
 
     @GetMapping("/users")
@@ -62,6 +80,7 @@ public class AdminController {
     public String stores(@RequestParam(required = false) StoreStatus status, Model model) {
         model.addAttribute("stores", adminService.listStores(status));
         model.addAttribute("storeLevels", adminService.listStoreLevels());
+        model.addAttribute("managers", adminService.listManagers());
         model.addAttribute("selectedStatus", status);
         return "admin/stores";
     }
@@ -77,6 +96,13 @@ public class AdminController {
     public String updateStoreLevel(@PathVariable Long id, @RequestParam Long levelId, RedirectAttributes ra) {
         adminService.updateStoreLevel(id, levelId);
         ra.addFlashAttribute("success", "Đã cập nhật cấp độ cửa hàng.");
+        return "redirect:/admin/stores";
+    }
+
+    @PostMapping("/stores/{id}/manager")
+    public String assignStoreManager(@PathVariable Long id, @RequestParam Long managerId, RedirectAttributes ra) {
+        adminService.assignStoreManager(id, managerId);
+        ra.addFlashAttribute("success", "Đã gán Manager cho cửa hàng.");
         return "redirect:/admin/stores";
     }
 

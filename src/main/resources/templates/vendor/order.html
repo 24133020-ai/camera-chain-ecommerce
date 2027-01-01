@@ -14,10 +14,10 @@
             <ul class="list-group list-group-flush">
                 <li class="list-group-item px-0" th:each="line : ${order.items}" th:text="${line.product.name + ' × ' + line.quantity}"></li>
             </ul>
-            <strong th:text="'Tổng: ' + ${order.total} + ' ₫'"></strong>
+            <strong>Tổng <th:block th:replace="~{vendor/fragments :: money(${order.total})}"></th:block></strong>
         </div></div>
         <div class="col-lg-5"><div class="card card-body">
-            <h2 class="h5" th:text="${order.status + ' · ' + order.paymentStatus}"></h2>
+            <h2 class="h5"><th:block th:replace="~{vendor/fragments :: stateLabel(${order.status.name()})}"></th:block> · <th:block th:replace="~{vendor/fragments :: stateLabel(${order.paymentStatus.name()})}"></th:block></h2>
             <form th:if="${order.status.name() == 'NEW' and (order.paymentMethod.name() == 'COD' or order.paymentStatus.name() == 'PAID')}" method="post"
                   th:action="@{/vendor/orders/{id}/confirm(id=${order.id},storeId=${shop.id})}">
                 <button class="btn btn-accent">Xác nhận đơn</button>

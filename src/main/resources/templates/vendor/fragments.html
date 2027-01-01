@@ -1,6 +1,6 @@
 <section xmlns:th="http://www.thymeleaf.org" th:fragment="navigation" class="mb-4">
     <div class="d-flex gap-3 justify-content-between flex-wrap align-items-center" th:if="${shop != null}">
-        <div><strong th:text="${shop.name}"></strong> <span class="badge text-bg-secondary" th:text="${shop.status}"></span></div>
+        <div><strong th:text="${shop.name}"></strong> <span class="badge text-bg-secondary"><th:block th:replace="~{vendor/fragments :: stateLabel(${shop.status.name()})}"></th:block></span></div>
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/vendor/stores}">Đổi cửa hàng</a>
     </div>
     <nav th:if="${shop != null}" class="nav nav-pills border-bottom py-2 gap-1" aria-label="Chức năng cửa hàng">
@@ -14,3 +14,23 @@
         <a class="nav-link px-2" th:if="${shopOwner}" th:href="@{/vendor/wallet(storeId=${shop.id})}">Ví</a>
     </nav>
 </section>
+
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="stateLabel(value)" th:switch="${value}">
+    <span th:case="'PENDING'">Chờ duyệt</span>
+    <span th:case="'APPROVED'">Đã duyệt</span>
+    <span th:case="'BANNED'">Đã cấm</span>
+    <span th:case="'NEW'">Đơn mới</span>
+    <span th:case="'CONFIRMED'">Đã xác nhận</span>
+    <span th:case="'PICKED_UP'">Đã lấy hàng</span>
+    <span th:case="'SHIPPING'">Đang giao</span>
+    <span th:case="'DELIVERED'">Đã giao</span>
+    <span th:case="'CANCELLED'">Đã hủy</span>
+    <span th:case="'RETURN_REFUND'">Trả hàng / hoàn tiền</span>
+    <span th:case="'UNPAID'">Chưa thanh toán</span>
+    <span th:case="'PAID'">Đã thanh toán</span>
+    <span th:case="'REFUNDED'">Đã ghi nhận hoàn tiền</span>
+    <span th:case="*" th:text="${value}"></span>
+</th:block>
+
+<span xmlns:th="http://www.thymeleaf.org" th:fragment="money(amount)"
+      th:text="${#numbers.formatDecimal(amount ?: 0, 1, 'POINT', 0, 'COMMA')} + ' ₫'"></span>

@@ -85,6 +85,11 @@ public class VendorFinanceService {
         return transactions.findWalletEntries(storeId, page);
     }
 
+    public BigDecimal pendingWithdrawals(Long userId, Long storeId) {
+        access.requireOwner(userId, storeId);
+        return transactions.sumPendingWithdrawals(storeId).orElse(BigDecimal.ZERO);
+    }
+
     @Transactional
     public void withdraw(Long userId, Long storeId, Withdrawal form) {
         Store store = access.requireOwner(userId, storeId);
@@ -120,7 +125,7 @@ public class VendorFinanceService {
         }
         List<OrderItemRepository.TopProduct> products = lines.findTopProducts(storeId, OrderStatus.DELIVERED,
                 start.atStartOfDay(), PageRequest.of(0, 8));
-        var statuses = orders.countByStatus(storeId);
+        var statuses = orders.countByStatus(storeId, start.atStartOfDay(), today.plusDays(1).atStartOfDay());
         BigDecimal revenue = trend.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
         return new Dashboard(revenue, trend, products, statuses);
     }

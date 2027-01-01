@@ -39,12 +39,20 @@ public class VendorController {
     }
 
     @PostMapping("/register")
-    public String register(@AuthenticationPrincipal AppUserDetails me, @Valid @ModelAttribute Shop form,
-                           BindingResult errors, RedirectAttributes flash) {
-        validateForm(errors);
-        Store store = stores.register(me.getId(), form);
-        flash.addFlashAttribute("success", "Đã đăng ký cửa hàng. Bạn có thể chuẩn bị sản phẩm trong lúc chờ duyệt.");
-        return redirect("", store.getId());
+    public String register(@AuthenticationPrincipal AppUserDetails me, @Valid @ModelAttribute("shopForm") Shop form,
+                           BindingResult errors, Model model, RedirectAttributes flash) {
+        if (errors.hasErrors()) {
+            model.addAttribute("error", shopFormError(errors));
+            return register(model);
+        }
+        try {
+            Store store = stores.register(me.getId(), form);
+            flash.addFlashAttribute("success", "Đã đăng ký cửa hàng. Bạn có thể chuẩn bị sản phẩm trong lúc chờ duyệt.");
+            return redirect("", store.getId());
+        } catch (BusinessException ex) {
+            model.addAttribute("error", ex.getMessage());
+            return register(model);
+        }
     }
 
     @GetMapping
@@ -73,11 +81,20 @@ public class VendorController {
 
     @PostMapping("/stores/{storeId}")
     public String updateStore(@AuthenticationPrincipal AppUserDetails me, @PathVariable Long storeId,
-                              @Valid @ModelAttribute Shop form, BindingResult errors, RedirectAttributes flash) {
-        validateForm(errors);
-        stores.update(me.getId(), storeId, form);
-        flash.addFlashAttribute("success", "Đã lưu hồ sơ cửa hàng");
-        return "redirect:/vendor/stores/" + storeId;
+                              @Valid @ModelAttribute("shopForm") Shop form, BindingResult errors,
+                              Model model, RedirectAttributes flash) {
+        if (errors.hasErrors()) {
+            model.addAttribute("error", shopFormError(errors));
+            return storeProfile(me, storeId, model);
+        }
+        try {
+            stores.update(me.getId(), storeId, form);
+            flash.addFlashAttribute("success", "Đã lưu hồ sơ cửa hàng");
+            return "redirect:/vendor/stores/" + storeId;
+        } catch (BusinessException ex) {
+            model.addAttribute("error", ex.getMessage());
+            return storeProfile(me, storeId, model);
+        }
     }
 
     @GetMapping("/stores/{storeId}/staff")
@@ -125,6 +142,7 @@ public class VendorController {
         model.addAttribute("mounts", VendorProductService.MOUNTS);
         model.addAttribute("sensors", VendorProductService.SENSORS);
         model.addAttribute("shoes", VendorProductService.SHOES);
+        model.addAttribute("cardSlots", VendorProductService.CARD_SLOTS);
         return "vendor/product";
     }
 
@@ -241,6 +259,7 @@ public class VendorController {
         stores.requireOwner(me.getId(), storeId);
         select(me, storeId, model);
         model.addAttribute("transactions", finance.wallet(me.getId(), storeId, page(page)));
+        model.addAttribute("pendingWithdrawals", finance.pendingWithdrawals(me.getId(), storeId));
         return "vendor/wallet";
     }
 
@@ -273,6 +292,17 @@ public class VendorController {
     private String formError(BindingResult errors) {
         var field = errors.getFieldError();
         return field == null ? "Dữ liệu biểu mẫu không hợp lệ" : "Kiểm tra trường " + field.getField();
+    }
+
+    private String shopFormError(BindingResult errors) {
+        var field = errors.getFieldError();
+        if (field == null) return "Thông tin cửa hàng không hợp lệ";
+        return switch (field.getField()) {
+            case "name" -> "Tên cửa hàng phải có từ 1 đến 150 ký tự";
+            case "bio" -> "Giới thiệu cửa hàng tối đa 1000 ký tự";
+            case "commissionId" -> "Vui lòng chọn gói hoa hồng hợp lệ";
+            default -> "Vui lòng kiểm tra lại thông tin cửa hàng";
+        };
     }
 
     private String redirect(String path, Long storeId) {

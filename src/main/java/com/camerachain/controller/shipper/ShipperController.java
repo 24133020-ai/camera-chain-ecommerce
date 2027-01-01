@@ -20,9 +20,10 @@ public class ShipperController {
     }
 
     @GetMapping
-    public String orders(@AuthenticationPrincipal AppUserDetails me, Model model) {
+    public String orders(@RequestParam(defaultValue = "month") String period,
+                         @AuthenticationPrincipal AppUserDetails me, Model model) {
         model.addAttribute("assignments", shipperService.listAssignedOrders(me.getId()));
-        model.addAttribute("stats", shipperService.getShipperStats(me.getId()));
+        model.addAttribute("stats", shipperService.getShipperStats(me.getId(), period));
         return "shipper/shipper-orders";
     }
 

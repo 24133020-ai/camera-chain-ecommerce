@@ -18,6 +18,8 @@ public interface AdminManageService {
     List<Store> listStores(StoreStatus status);
     void updateStoreStatus(Long storeId, StoreStatus status);
     void updateStoreLevel(Long storeId, Long levelId);
+    List<User> listManagers();
+    void assignStoreManager(Long storeId, Long managerId);
 
     List<Product> listProducts(ProductStatus status);
     void updateProductStatus(Long productId, ProductStatus status);
@@ -44,13 +46,18 @@ public interface AdminManageService {
     void updateDelivery(Long deliveryId, String name, BigDecimal baseFee);
     void toggleDeliveryActive(Long deliveryId);
 
-    List<Transaction> listTransactions();
+    List<Transaction> listTransactions(String type, String status);
+    void approveWithdrawal(Long txId);
+    void rejectWithdrawal(Long txId, String reason);
     List<UserLevel> listUserLevels();
     void saveUserLevel(String name, Integer minPoint, BigDecimal discountPercent);
     List<StoreLevel> listStoreLevels();
     void saveStoreLevel(String name, Integer minPoint, BigDecimal discountPercent);
 
-    List<Order> listOrdersForManager(OrderStatus status);
-    void assignOrderToShipper(Long orderId, Long shipperId, String note);
+    List<Store> listStoresForManager(Long managerId);
+    List<Order> listOrdersForManager(Long managerId, OrderStatus status, Long storeId);
+    List<Product> listProductsForManager(Long managerId, ProductStatus status);
+    void updateProductStatusForManager(Long managerId, Long productId, ProductStatus status);
+    void assignOrderToShipper(Long managerId, Long orderId, Long shipperId, String note);
     List<User> listShippers();
 }

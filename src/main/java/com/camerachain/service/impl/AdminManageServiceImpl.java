@@ -109,6 +109,8 @@ public class AdminManageServiceImpl implements AdminManageService {
                 }
             }
         }
+        stats.put("storeRevenue", storeRevenue);
+        stats.put("productSold", productSold);
         stats.put("topStores", storeRepo.findAll().stream()
                 .sorted((a, b) -> storeRevenue.getOrDefault(b.getId(), BigDecimal.ZERO)
                         .compareTo(storeRevenue.getOrDefault(a.getId(), BigDecimal.ZERO)))

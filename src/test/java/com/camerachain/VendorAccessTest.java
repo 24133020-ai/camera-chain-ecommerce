@@ -3,6 +3,7 @@ package com.camerachain;
 import com.camerachain.dto.CheckoutForm;
 import com.camerachain.entity.OrderStatus;
 import com.camerachain.entity.PaymentMethod;
+import com.camerachain.entity.ProductStatus;
 import com.camerachain.entity.Store;
 import com.camerachain.repository.*;
 import com.camerachain.security.AppUserDetails;
@@ -18,6 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -27,6 +29,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -75,15 +79,24 @@ class VendorAccessTest {
         mvc.perform(post("/vendor/stores/{id}/staff", first.getId()).param("email", "user@camera.test")
                 .header("Authorization", token("vendor1"))).andExpect(status().is3xxRedirection());
         try {
-            mvc.perform(get("/vendor/products").param("storeId", first.getId().toString())
-                            .header("Authorization", token("user"))).andExpect(status().isOk());
-            mvc.perform(get("/vendor/wallet").param("storeId", first.getId().toString())
-                            .header("Authorization", token("user"))).andExpect(status().isNotFound());
+            for (String path : List.of("/vendor/products", "/vendor/orders", "/vendor/chat")) {
+                mvc.perform(get(path).param("storeId", first.getId().toString())
+                        .header("Authorization", token("user"))).andExpect(status().isOk());
+                mvc.perform(get(path).param("storeId", second.getId().toString())
+                        .header("Authorization", token("user"))).andExpect(status().isNotFound());
+            }
+            for (String path : List.of("/vendor/wallet", "/vendor/vouchers",
+                    "/vendor/stores/" + first.getId(), "/vendor/stores/" + first.getId() + "/staff")) {
+                mvc.perform(get(path).param("storeId", first.getId().toString())
+                        .header("Authorization", token("user"))).andExpect(status().isNotFound());
+            }
         } finally {
             Long member = users.findByEmailIgnoreCase("user@camera.test").orElseThrow().getId();
             mvc.perform(post("/vendor/stores/{id}/staff/{member}/remove", first.getId(), member)
                     .header("Authorization", token("vendor1"))).andExpect(status().is3xxRedirection());
         }
+        mvc.perform(get("/vendor/products").param("storeId", first.getId().toString())
+                .header("Authorization", token("user"))).andExpect(status().isForbidden());
     }
 
     @Test
@@ -97,6 +110,76 @@ class VendorAccessTest {
                         .header("Authorization", token("user2")))
                 .andExpect(status().isOk()).andExpect(view().name("vendor/product"));
         mvc.perform(get("/stores/{id}", shop.getId())).andExpect(status().isNotFound());
+        for (String path : List.of("/", "/stores", "/products")) {
+            mvc.perform(get(path)).andExpect(status().isOk())
+                    .andExpect(content().string(not(containsString("Cửa hàng thử"))));
+        }
+    }
+
+    @Test
+    void invalidShopSubmissionRetainsEnteredText() throws Exception {
+        var commission = commissions.findAll().get(0);
+        mvc.perform(multipart("/vendor/register").param("name", " ").param("bio", "Giới thiệu cần giữ lại")
+                        .param("commissionId", commission.getId().toString())
+                        .header("Authorization", token("user2")))
+                .andExpect(status().isOk()).andExpect(view().name("vendor/register"))
+                .andExpect(content().string(containsString("Giới thiệu cần giữ lại")))
+                .andExpect(content().string(containsString("Tên cửa hàng")));
+
+        Store store = shop("vendor1");
+        mvc.perform(multipart("/vendor/stores/{id}", store.getId())
+                        .param("name", "Tên mới cần giữ").param("bio", "x".repeat(1001))
+                        .header("Authorization", token("vendor1")))
+                .andExpect(status().isOk()).andExpect(view().name("vendor/store"))
+                .andExpect(content().string(containsString("Tên mới cần giữ")));
+        assertThat(stores.findById(store.getId()).orElseThrow().getName()).isEqualTo(store.getName());
+    }
+
+    @Test
+    void invalidProductDataAndBannedProductAreRejected() throws Exception {
+        Store store = shop("vendor1");
+        var product = products.findByStoreIdOrderByIdDesc(store.getId(), org.springframework.data.domain.PageRequest.of(0, 1))
+                .getContent().get(0);
+        String path = "/vendor/products/edit";
+        var negativeStock = multipart(path).param("storeId", store.getId().toString())
+                .param("name", "Sản phẩm thử").param("categoryId", product.getCategory().getId().toString())
+                .param("price", "1000").param("stock", "-1").param("componentType", "ACCESSORY").param("brand", "Sony");
+        mvc.perform(negativeStock.header("Authorization", token("vendor1")))
+                .andExpect(status().isOk()).andExpect(model().attributeExists("error"));
+
+        var excessiveSale = multipart(path).param("storeId", store.getId().toString())
+                .param("name", "Sản phẩm thử").param("categoryId", product.getCategory().getId().toString())
+                .param("price", "1000").param("salePrice", "1001").param("stock", "1")
+                .param("componentType", "ACCESSORY").param("brand", "Sony");
+        mvc.perform(excessiveSale.header("Authorization", token("vendor1")))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error"));
+
+        var tooManyImages = multipart(path);
+        for (int i = 0; i < 9; i++) {
+            tooManyImages.file(new MockMultipartFile("images", "test.jpg", "image/jpeg", new byte[]{1}));
+        }
+        mvc.perform(tooManyImages.param("storeId", store.getId().toString())
+                        .param("name", "Sản phẩm thử").param("categoryId", product.getCategory().getId().toString())
+                        .param("price", "1000").param("stock", "1").param("componentType", "ACCESSORY")
+                        .param("brand", "Sony").header("Authorization", token("vendor1")))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error"));
+
+        ProductStatus before = product.getStatus();
+        boolean activeBefore = product.isActive();
+        try {
+            product.setStatus(ProductStatus.BANNED);
+            product.setActive(false);
+            products.saveAndFlush(product);
+            mvc.perform(post("/vendor/products/{id}/visibility", product.getId())
+                            .param("storeId", store.getId().toString()).param("active", "true")
+                            .header("Authorization", token("vendor1")))
+                    .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error"));
+            assertThat(products.findById(product.getId()).orElseThrow().isActive()).isFalse();
+        } finally {
+            product.setStatus(before);
+            product.setActive(activeBefore);
+            products.saveAndFlush(product);
+        }
     }
 
     @Test

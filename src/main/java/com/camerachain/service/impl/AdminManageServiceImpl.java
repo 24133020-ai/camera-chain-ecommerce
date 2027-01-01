@@ -69,8 +69,12 @@ public class AdminManageServiceImpl implements AdminManageService {
         long pendingCount = filteredOrders.stream().filter(o -> o.getStatus() == OrderStatus.NEW || o.getStatus() == OrderStatus.CONFIRMED).count();
         long cancelledCount = filteredOrders.stream().filter(o -> o.getStatus() == OrderStatus.CANCELLED || o.getStatus() == OrderStatus.RETURN_REFUND).count();
 
-        long newUsers = userRepo.findAll().stream().filter(u -> u.getCreatedAt() != null && !u.getCreatedAt().isBefore(since)).count();
-        long newStores = storeRepo.findAll().stream().filter(s -> s.getCreatedAt() != null && !s.getCreatedAt().isBefore(since)).count();
+        long newUsers = userRepo.findAll().stream()
+                .filter(u -> u.getCreatedAt() != null && !u.getCreatedAt().isBefore(since) && !u.getCreatedAt().isAfter(until))
+                .count();
+        long newStores = storeRepo.findAll().stream()
+                .filter(s -> s.getCreatedAt() != null && !s.getCreatedAt().isBefore(since) && !s.getCreatedAt().isAfter(until))
+                .count();
 
         stats.put("period", period == null ? "month" : period);
         stats.put("fromDate", fromDate != null ? fromDate : since.toLocalDate());
@@ -361,8 +365,47 @@ public class AdminManageServiceImpl implements AdminManageService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Transaction> listTransactions() {
-        return transactionRepo.findAll();
+    public List<Transaction> listTransactions(String type, String status) {
+        return transactionRepo.findAll().stream()
+                .filter(t -> type == null || type.isBlank() || type.equalsIgnoreCase(t.getType()))
+                .filter(t -> status == null || status.isBlank() || status.equalsIgnoreCase(t.getStatus()))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public void approveWithdrawal(Long txId) {
+        Transaction tx = transactionRepo.findById(txId).orElseThrow(() -> new NotFoundException("Không tìm thấy giao dịch"));
+        if (!"WITHDRAW".equalsIgnoreCase(tx.getType()) && !"WITHDRAWAL".equalsIgnoreCase(tx.getType())) {
+            throw new BusinessException("Giao dịch này không phải yêu cầu rút tiền.");
+        }
+        if (!"PENDING".equalsIgnoreCase(tx.getStatus())) {
+            throw new BusinessException("Yêu cầu rút tiền đã được xử lý trước đó.");
+        }
+        tx.setStatus("SUCCESS");
+        transactionRepo.save(tx);
+    }
+
+    @Override
+    @Transactional
+    public void rejectWithdrawal(Long txId, String reason) {
+        Transaction tx = transactionRepo.findById(txId).orElseThrow(() -> new NotFoundException("Không tìm thấy giao dịch"));
+        if (!"WITHDRAW".equalsIgnoreCase(tx.getType()) && !"WITHDRAWAL".equalsIgnoreCase(tx.getType())) {
+            throw new BusinessException("Giao dịch này không phải yêu cầu rút tiền.");
+        }
+        if (!"PENDING".equalsIgnoreCase(tx.getStatus())) {
+            throw new BusinessException("Yêu cầu rút tiền đã được xử lý trước đó.");
+        }
+        tx.setStatus("REJECTED");
+        if (reason != null && !reason.isBlank()) {
+            tx.setNote((tx.getNote() != null ? tx.getNote() + " | " : "") + "Từ chối: " + reason.trim());
+        }
+        if (tx.getStore() != null && tx.getAmount() != null) {
+            Store store = tx.getStore();
+            store.setWallet((store.getWallet() != null ? store.getWallet() : BigDecimal.ZERO).add(tx.getAmount()));
+            storeRepo.save(store);
+        }
+        transactionRepo.save(tx);
     }
 
     @Override
@@ -401,16 +444,52 @@ public class AdminManageServiceImpl implements AdminManageService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Order> listOrdersForManager(OrderStatus status) {
-        List<Order> all = orderRepo.findAll();
-        if (status == null) return all;
-        return all.stream().filter(o -> o.getStatus() == status).toList();
+    public List<Store> listStoresForManager(Long managerId) {
+        return storeRepo.findAll().stream()
+                .filter(s -> s.getManager() != null && s.getManager().getId().equals(managerId))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Order> listOrdersForManager(Long managerId, OrderStatus status, Long storeId) {
+        Set<Long> managedStoreIds = listStoresForManager(managerId).stream().map(Store::getId).collect(java.util.stream.Collectors.toSet());
+        return orderRepo.findAll().stream()
+                .filter(o -> o.getStore() != null && managedStoreIds.contains(o.getStore().getId()))
+                .filter(o -> storeId == null || o.getStore().getId().equals(storeId))
+                .filter(o -> status == null || o.getStatus() == status)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Product> listProductsForManager(Long managerId, ProductStatus status) {
+        Set<Long> managedStoreIds = listStoresForManager(managerId).stream().map(Store::getId).collect(java.util.stream.Collectors.toSet());
+        return productRepo.findAll().stream()
+                .filter(p -> p.getStore() != null && managedStoreIds.contains(p.getStore().getId()))
+                .filter(p -> status == null || p.getStatus() == status)
+                .toList();
     }
 
     @Override
     @Transactional
-    public void assignOrderToShipper(Long orderId, Long shipperId, String note) {
+    public void updateProductStatusForManager(Long managerId, Long productId, ProductStatus status) {
+        Product p = productRepo.findById(productId).orElseThrow(() -> new NotFoundException("Không tìm thấy sản phẩm"));
+        if (p.getStore() == null || p.getStore().getManager() == null || !p.getStore().getManager().getId().equals(managerId)) {
+            throw new BusinessException("Bạn không có quyền duyệt sản phẩm của cửa hàng ngoài phạm vi quản lý.");
+        }
+        p.setStatus(status);
+        p.setActive(status == ProductStatus.APPROVED);
+        productRepo.save(p);
+    }
+
+    @Override
+    @Transactional
+    public void assignOrderToShipper(Long managerId, Long orderId, Long shipperId, String note) {
         Order order = orderRepo.findById(orderId).orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
+        if (order.getStore() == null || order.getStore().getManager() == null || !order.getStore().getManager().getId().equals(managerId)) {
+            throw new BusinessException("Bạn không có quyền phân công đơn hàng của cửa hàng ngoài phạm vi quản lý.");
+        }
         if (order.getStatus() != OrderStatus.CONFIRMED && order.getStatus() != OrderStatus.RETURN_REFUND) {
             throw new BusinessException("Chỉ có thể phân công Shipper cho đơn hàng đã được Shop xác nhận (CONFIRMED).");
         }
@@ -428,8 +507,8 @@ public class AdminManageServiceImpl implements AdminManageService {
             }
         }
         User shipper = userRepo.findById(shipperId).orElseThrow(() -> new NotFoundException("Không tìm thấy Shipper"));
-        if (shipper.getRole() == null || shipper.getRole().getName() != RoleName.SHIPPER) {
-            throw new BusinessException("Tài khoản được chọn không có vai trò Shipper.");
+        if (shipper.getRole() == null || shipper.getRole().getName() != RoleName.SHIPPER || shipper.isLocked()) {
+            throw new BusinessException("Tài khoản được chọn không phải Shipper đang hoạt động.");
         }
         ShipperAssignment sa = new ShipperAssignment();
         sa.setOrder(order);

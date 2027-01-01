@@ -43,6 +43,14 @@ public class ShipperServiceImpl implements ShipperService {
             throw new BusinessException("Bạn không có quyền cập nhật đơn hàng này");
         }
         Order order = sa.getOrder();
+        Long latestAssignmentId = assignmentRepo.findAll().stream()
+                .filter(a -> a.getOrder() != null && a.getOrder().getId().equals(order.getId()))
+                .map(ShipperAssignment::getId)
+                .max(Long::compareTo)
+                .orElse(assignmentId);
+        if (!latestAssignmentId.equals(assignmentId)) {
+            throw new BusinessException("Đơn hàng đã được phân công lại cho lượt giao mới, không thể thao tác trên phân công cũ.");
+        }
         OrderStatus current = order.getStatus();
         if (current == OrderStatus.DELIVERED || current == OrderStatus.RETURN_REFUND || current == OrderStatus.CANCELLED) {
             throw new BusinessException("Đơn hàng đã ở trạng thái kết thúc (" + current + "), không thể cập nhật thêm.");
@@ -76,8 +84,16 @@ public class ShipperServiceImpl implements ShipperService {
 
     @Override
     @Transactional(readOnly = true)
-    public Map<String, Object> getShipperStats(Long shipperId) {
-        List<ShipperAssignment> list = listAssignedOrders(shipperId);
+    public Map<String, Object> getShipperStats(Long shipperId, String period) {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime since = switch (period == null ? "month" : period) {
+            case "day" -> now.minusDays(1);
+            case "year" -> now.minusYears(1);
+            default -> now.minusMonths(1);
+        };
+        List<ShipperAssignment> list = listAssignedOrders(shipperId).stream()
+                .filter(sa -> sa.getAssignedAt() == null || !sa.getAssignedAt().isBefore(since))
+                .toList();
         long total = list.size();
         long delivered = list.stream().filter(sa -> sa.getOrder().getStatus() == OrderStatus.DELIVERED).count();
         long failed = list.stream().filter(sa -> sa.getOrder().getStatus() == OrderStatus.RETURN_REFUND).count();
@@ -88,6 +104,7 @@ public class ShipperServiceImpl implements ShipperService {
         double rate = total > 0 ? (delivered * 100.0 / total) : 0.0;
 
         Map<String, Object> stats = new LinkedHashMap<>();
+        stats.put("period", period == null ? "month" : period);
         stats.put("totalAssigned", total);
         stats.put("deliveredCount", delivered);
         stats.put("failedCount", failed);

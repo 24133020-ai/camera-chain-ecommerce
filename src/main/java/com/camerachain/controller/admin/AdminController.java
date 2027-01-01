@@ -22,10 +22,28 @@ public class AdminController {
     @GetMapping
     public String dashboard(@RequestParam(defaultValue = "month") String period,
                             @RequestParam(required = false) LocalDate fromDate,
-                            @RequestParam(required = false) LocalDate toDate, Model model) {
+                            @RequestParam(required = false) LocalDate toDate,
+                            @RequestParam(required = false) String txType,
+                            @RequestParam(required = false) String txStatus, Model model) {
         model.addAttribute("stats", adminService.getDashboardStats(period, fromDate, toDate));
-        model.addAttribute("transactions", adminService.listTransactions());
+        model.addAttribute("transactions", adminService.listTransactions(txType, txStatus));
+        model.addAttribute("txType", txType);
+        model.addAttribute("txStatus", txStatus);
         return "admin/admin-dashboard";
+    }
+
+    @PostMapping("/transactions/{id}/approve")
+    public String approveWithdrawal(@PathVariable Long id, RedirectAttributes ra) {
+        adminService.approveWithdrawal(id);
+        ra.addFlashAttribute("success", "Đã duyệt yêu cầu rút tiền.");
+        return "redirect:/admin";
+    }
+
+    @PostMapping("/transactions/{id}/reject")
+    public String rejectWithdrawal(@PathVariable Long id, @RequestParam(required = false) String reason, RedirectAttributes ra) {
+        adminService.rejectWithdrawal(id, reason);
+        ra.addFlashAttribute("success", "Đã từ chối yêu cầu rút tiền và hoàn lại số dư ví.");
+        return "redirect:/admin";
     }
 
     @GetMapping("/users")

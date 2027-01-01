@@ -96,10 +96,22 @@ class VendorAccessTest {
                 mvc.perform(get(path).param("storeId", first.getId().toString())
                         .header("Authorization", token("user"))).andExpect(status().isNotFound());
             }
+            mvc.perform(post("/vendor/stores/{id}/staff", second.getId()).param("email", "user@camera.test")
+                    .header("Authorization", token("vendor2"))).andExpect(status().is3xxRedirection());
         } finally {
             Long member = users.findByEmailIgnoreCase("user@camera.test").orElseThrow().getId();
             mvc.perform(post("/vendor/stores/{id}/staff/{member}/remove", first.getId(), member)
                     .header("Authorization", token("vendor1"))).andExpect(status().is3xxRedirection());
+        }
+        try {
+            mvc.perform(get("/vendor/products").param("storeId", first.getId().toString())
+                    .header("Authorization", token("user"))).andExpect(status().isNotFound());
+            mvc.perform(get("/vendor/products").param("storeId", second.getId().toString())
+                    .header("Authorization", token("user"))).andExpect(status().isOk());
+        } finally {
+            Long member = users.findByEmailIgnoreCase("user@camera.test").orElseThrow().getId();
+            mvc.perform(post("/vendor/stores/{id}/staff/{member}/remove", second.getId(), member)
+                    .header("Authorization", token("vendor2"))).andExpect(status().is3xxRedirection());
         }
         mvc.perform(get("/vendor/products").param("storeId", first.getId().toString())
                 .header("Authorization", token("user"))).andExpect(status().isForbidden());
@@ -228,6 +240,25 @@ class VendorAccessTest {
                 .isInstanceOf(BusinessException.class);
         assertThat(products.findById(product.getId()).orElseThrow().getStock()).isEqualTo(product.getStock());
         assertThat(stores.findById(store.getId()).orElseThrow().getWallet()).isEqualByComparingTo(store.getWallet());
+    }
+
+    @Test
+    void vendorPagesRenderVietnameseStatusesAndFormattedTotals() throws Exception {
+        Store store = shop("vendor1");
+        var order = orders.findByStoreIdOrderByCreatedAtDesc(store.getId(), org.springframework.data.domain.PageRequest.of(0, 1))
+                .getContent().get(0);
+        String authorization = token("vendor1");
+        mvc.perform(get("/vendor/stores").header("Authorization", authorization))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Đã duyệt")));
+        mvc.perform(get("/vendor/products").param("storeId", store.getId().toString()).header("Authorization", authorization))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Đã duyệt")));
+        mvc.perform(get("/vendor/orders").param("storeId", store.getId().toString()).header("Authorization", authorization))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Đã xác nhận")));
+        mvc.perform(get("/vendor/orders/{id}", order.getId()).param("storeId", store.getId().toString())
+                        .header("Authorization", authorization))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("₫")));
+        mvc.perform(get("/vendor").param("storeId", store.getId().toString()).header("Authorization", authorization))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Trạng thái đơn đặt trong kỳ")));
     }
 
     @Test

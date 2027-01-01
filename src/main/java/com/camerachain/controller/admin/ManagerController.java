@@ -2,7 +2,9 @@ package com.camerachain.controller.admin;
 
 import com.camerachain.entity.OrderStatus;
 import com.camerachain.entity.ProductStatus;
+import com.camerachain.security.AppUserDetails;
 import com.camerachain.service.admin.AdminManageService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -20,31 +22,30 @@ public class ManagerController {
 
     @GetMapping
     public String panel(@RequestParam(required = false) OrderStatus orderStatus,
-                        @RequestParam(required = false) Long storeId, Model model) {
+                        @RequestParam(required = false) Long storeId,
+                        @AuthenticationPrincipal AppUserDetails me, Model model) {
         model.addAttribute("stats", adminService.getDashboardStats("month", null, null));
-        var orders = adminService.listOrdersForManager(orderStatus);
-        if (storeId != null) {
-            orders = orders.stream().filter(o -> o.getStore() != null && o.getStore().getId().equals(storeId)).toList();
-        }
-        model.addAttribute("orders", orders);
-        model.addAttribute("stores", adminService.listStores(null));
+        model.addAttribute("orders", adminService.listOrdersForManager(me.getId(), orderStatus, storeId));
+        model.addAttribute("stores", adminService.listStoresForManager(me.getId()));
         model.addAttribute("selectedStoreId", storeId);
         model.addAttribute("shippers", adminService.listShippers());
-        model.addAttribute("products", adminService.listProducts(ProductStatus.PENDING));
+        model.addAttribute("products", adminService.listProductsForManager(me.getId(), ProductStatus.PENDING));
         return "admin/manager-panel";
     }
 
     @PostMapping("/orders/{id}/assign")
     public String assignShipper(@PathVariable Long id, @RequestParam Long shipperId,
-                                @RequestParam(required = false) String note, RedirectAttributes ra) {
-        adminService.assignOrderToShipper(id, shipperId, note);
+                                @RequestParam(required = false) String note,
+                                @AuthenticationPrincipal AppUserDetails me, RedirectAttributes ra) {
+        adminService.assignOrderToShipper(me.getId(), id, shipperId, note);
         ra.addFlashAttribute("success", "Đã phân công đơn hàng cho Shipper.");
         return "redirect:/manager";
     }
 
     @PostMapping("/products/{id}/status")
-    public String approveProduct(@PathVariable Long id, @RequestParam ProductStatus status, RedirectAttributes ra) {
-        adminService.updateProductStatus(id, status);
+    public String approveProduct(@PathVariable Long id, @RequestParam ProductStatus status,
+                                 @AuthenticationPrincipal AppUserDetails me, RedirectAttributes ra) {
+        adminService.updateProductStatusForManager(me.getId(), id, status);
         ra.addFlashAttribute("success", "Đã cập nhật kiểm duyệt sản phẩm.");
         return "redirect:/manager";
     }

@@ -8,5 +8,5 @@ import java.util.Map;
 public interface ShipperService {
     List<ShipperAssignment> listAssignedOrders(Long shipperId);
     void updateDeliveryStatus(Long assignmentId, Long shipperId, OrderStatus newStatus, String note);
-    Map<String, Object> getShipperStats(Long shipperId);
+    Map<String, Object> getShipperStats(Long shipperId, String period);
 }

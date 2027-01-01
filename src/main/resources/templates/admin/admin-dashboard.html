@@ -109,14 +109,24 @@
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-hover mb-0 small">
-                            <thead class="table-light"><tr><th>ID</th><th>Số tiền</th><th>Loại</th><th>Trạng thái</th></tr></thead>
+                            <thead class="table-light"><tr><th>ID</th><th>Số tiền</th><th>Loại</th><th>Trạng thái</th><th>Xử lý</th></tr></thead>
                             <tbody>
-                            <tr th:if="${#lists.isEmpty(transactions)}"><td colspan="4" class="text-center text-muted py-3">Chưa có giao dịch</td></tr>
+                            <tr th:if="${#lists.isEmpty(transactions)}"><td colspan="5" class="text-center text-muted py-3">Chưa có giao dịch</td></tr>
                             <tr th:each="t : ${transactions}">
                                 <td th:text="${t.id}">1</td>
                                 <td th:text="${t.amount}">0</td>
                                 <td th:text="${t.type}">PAYMENT</td>
                                 <td><span class="badge bg-secondary" th:text="${t.status}">SUCCESS</span></td>
+                                <td>
+                                    <div th:if="${t.status == 'PENDING' && (t.type == 'WITHDRAW' || t.type == 'WITHDRAWAL')}" class="d-flex gap-1">
+                                        <form th:action="@{/admin/transactions/{id}/approve(id=${t.id})}" method="post">
+                                            <button class="btn btn-xs btn-success" type="submit">Duyệt</button>
+                                        </form>
+                                        <form th:action="@{/admin/transactions/{id}/reject(id=${t.id})}" method="post">
+                                            <button class="btn btn-xs btn-danger" type="submit">Từ chối</button>
+                                        </form>
+                                    </div>
+                                </td>
                             </tr>
                             </tbody>
                         </table>

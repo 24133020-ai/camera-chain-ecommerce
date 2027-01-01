@@ -22,6 +22,7 @@ public interface OrderService {
     void redeliver(Long orderId);
     BigDecimal getPaymentTotal(Long userId, String reference);
     void confirmVnpayPayment(Long userId, String reference, BigDecimal amount);
+    void confirmVnpayIpn(String reference, BigDecimal amount);
     Order retryVnpayPayment(Long userId, Long orderId);
     Optional<Voucher> validateVoucher(String code, BigDecimal subtotal, Long storeId);
     BigDecimal calculateDiscount(Voucher voucher, BigDecimal subtotal, BigDecimal shippingFee);

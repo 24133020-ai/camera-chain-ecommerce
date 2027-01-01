@@ -213,7 +213,11 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public void cancelOrder(Long userId, Long orderId) {
-        transition(requireBuyer(lockOrder(orderId), userId), OrderStatus.CANCELLED, null);
+        Order order = requireBuyer(lockOrder(orderId), userId);
+        if (order.getStatus() != OrderStatus.NEW) {
+            throw new BusinessException("Chỉ có thể hủy đơn khi chưa xác nhận");
+        }
+        transition(order, OrderStatus.CANCELLED, null);
     }
 
     @Override
@@ -273,6 +277,7 @@ public class OrderServiceImpl implements OrderService {
         }
         if (accept) {
             restoreInventory(order);
+            quantities(order).forEach(productRepository::decrementSold);
             transactionRepository.findFirstByOrderIdAndType(orderId, "SALE").ifPresent(sale -> {
                 BigDecimal commission = transactionRepository.findFirstByOrderIdAndType(orderId, "COMMISSION")
                         .map(Transaction::getAmount).orElse(BigDecimal.ZERO);
@@ -324,6 +329,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private void settleSale(Order order) {
+        quantities(order).forEach(productRepository::incrementSold);
         Store store = order.getStore();
         BigDecimal revenue = order.getSubtotal().subtract(order.getDiscount()).max(BigDecimal.ZERO);
         Commission policy = store.getCommission();
@@ -385,6 +391,22 @@ public class OrderServiceImpl implements OrderService {
                 publish(order, true);
             }
         }
+    }
+
+    @Override
+    @Transactional
+    public void confirmVnpayIpn(String reference, BigDecimal amount) {
+        if (reference == null || reference.isBlank() || reference.length() > 100) {
+            throw new NotFoundException("Không tìm thấy giao dịch VNPay");
+        }
+        List<Transaction> attempts = transactionRepository.findByTypeAndNoteOrderByOrderId(PAYMENT_ATTEMPT, reference);
+        List<Order> orders = attempts.isEmpty() ? orderRepository.lockByPaymentReference(reference)
+                : attempts.stream().map(attempt -> lockOrder(attempt.getOrder().getId())).toList();
+        if (orders.isEmpty() || orders.stream().anyMatch(order -> order.getPaymentMethod() != PaymentMethod.VNPAY)) {
+            throw new NotFoundException("Không tìm thấy giao dịch VNPay");
+        }
+        Long ownerId = orders.get(0).getUser().getId();
+        confirmVnpayPayment(ownerId, reference, amount);
     }
 
     @Override

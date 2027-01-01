@@ -46,7 +46,7 @@ public class SecurityConfig {
             .csrf(csrf -> csrf
                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                 .csrfTokenRequestHandler(csrfHandler)
-                .ignoringRequestMatchers("/api/auth/login")
+                .ignoringRequestMatchers("/api/auth/login", "/checkout/vnpay-ipn")
                 .ignoringRequestMatchers(r -> {
                     String h = r.getHeader("Authorization");
                     return h != null && h.startsWith("Bearer ");
@@ -56,7 +56,7 @@ public class SecurityConfig {
                 .requestMatchers("/css/**", "/js/**", "/images/**", "/webjars/**", "/uploads/**", "/favicon.ico", "/error").permitAll()
                 .requestMatchers("/", "/products/**", "/category/**", "/stores/**", "/users/**", "/gear-builder").permitAll()
                 .requestMatchers("/login", "/register", "/verify-otp", "/resend-otp", "/forgot-password", "/reset-password").permitAll()
-                .requestMatchers("/api/auth/login", "/api/products/**").permitAll()
+                .requestMatchers("/api/auth/login", "/api/products/**", "/checkout/vnpay-ipn").permitAll()
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 .requestMatchers("/manager/**").hasAnyRole("MANAGER", "ADMIN")
                 .requestMatchers("/vendor/register").authenticated()   // User đăng ký mở shop (TV3)

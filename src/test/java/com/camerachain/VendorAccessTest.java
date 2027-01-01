@@ -11,6 +11,8 @@ import com.camerachain.security.JwtTokenProvider;
 import com.camerachain.security.CustomUserDetailsService;
 import com.camerachain.service.cart.CartService;
 import com.camerachain.service.checkout.OrderService;
+import com.camerachain.service.BusinessException;
+import com.camerachain.service.vendor.VendorOrderService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +31,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -51,6 +54,8 @@ class VendorAccessTest {
     @Autowired TransactionRepository transactions;
     @Autowired CartService cart;
     @Autowired OrderService checkout;
+    @Autowired VendorOrderService vendorOrders;
+    @Autowired ShipperAssignmentRepository assignments;
     @Autowired JwtTokenProvider jwt;
     @Autowired CustomUserDetailsService details;
     @Autowired PlatformTransactionManager transactionManager;
@@ -180,6 +185,44 @@ class VendorAccessTest {
             product.setActive(activeBefore);
             products.saveAndFlush(product);
         }
+    }
+
+    @Test
+    void vendorConfirmsOnlyPayableOrdersAndProcessesReturnOnce() {
+        Store store = shop("vendor1");
+        Long owner = store.getOwner().getId();
+        Long buyer = users.findByEmailIgnoreCase("user@camera.test").orElseThrow().getId();
+        Long shipper = users.findByEmailIgnoreCase("shipper@camera.test").orElseThrow().getId();
+        var product = products.findById(1L).orElseThrow();
+        var form = new CheckoutForm();
+        form.setAddressId(addresses.findByUserIdOrderByDefaultAddressDescIdAsc(buyer).get(0).getId());
+        form.setDeliveryId(deliveries.findByActiveTrueAndDeletedFalse().get(0).getId());
+        form.setPaymentMethod(PaymentMethod.VNPAY);
+        cart.addItem(buyer, product.getId(), null, 1);
+        Long unpaid = checkout.placeOrders(buyer, form).get(0).getId();
+        assertThatThrownBy(() -> vendorOrders.confirm(owner, store.getId(), unpaid))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("chưa được xác nhận thanh toán");
+        checkout.cancelOrder(buyer, unpaid);
+
+        form.setPaymentMethod(PaymentMethod.COD);
+        cart.addItem(buyer, product.getId(), null, 1);
+        var order = checkout.placeOrders(buyer, form).get(0);
+        vendorOrders.confirm(owner, store.getId(), order.getId());
+        assertThat(checkout.getUserOrderDetail(buyer, order.getId()).getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+        vendorOrders.assign(owner, store.getId(), order.getId(), shipper);
+        Long assignment = assignments.findFirstByOrderIdOrderByIdDesc(order.getId()).orElseThrow().getId();
+        vendorOrders.assign(owner, store.getId(), order.getId(), shipper);
+        assertThat(assignments.findFirstByOrderIdOrderByIdDesc(order.getId()).orElseThrow().getId()).isEqualTo(assignment);
+        for (OrderStatus state : List.of(OrderStatus.PICKED_UP, OrderStatus.SHIPPING, OrderStatus.DELIVERED)) {
+            checkout.changeStatus(order.getId(), state, null);
+        }
+        assertThat(stores.findById(store.getId()).orElseThrow().getWallet()).isGreaterThan(store.getWallet());
+        checkout.requestReturn(buyer, order.getId(), "Đổi sản phẩm", null);
+        vendorOrders.decideReturn(owner, store.getId(), order.getId(), true);
+        assertThatThrownBy(() -> vendorOrders.decideReturn(owner, store.getId(), order.getId(), true))
+                .isInstanceOf(BusinessException.class);
+        assertThat(products.findById(product.getId()).orElseThrow().getStock()).isEqualTo(product.getStock());
+        assertThat(stores.findById(store.getId()).orElseThrow().getWallet()).isEqualByComparingTo(store.getWallet());
     }
 
     @Test

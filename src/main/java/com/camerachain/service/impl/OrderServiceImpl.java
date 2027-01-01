@@ -246,6 +246,7 @@ public class OrderServiceImpl implements OrderService {
             restoreInventory(order);
             if (order.getPaymentStatus() == PaymentStatus.PAID) recordRefund(order);
             order.setReturnReason(cleanNote(note));
+            order.setDeliveryFailed(next == OrderStatus.RETURN_REFUND);
         }
         order.setStatus(next);
         order.setUpdatedAt(LocalDateTime.now());
@@ -263,6 +264,7 @@ public class OrderServiceImpl implements OrderService {
         }
         order.setReturnReason(normalized);
         order.setReturnImageUrl(image == null || image.isEmpty() ? null : files.upload(image, "returns", false).url());
+        order.setDeliveryFailed(false);
         order.setStatus(OrderStatus.RETURN_REFUND);
         order.setUpdatedAt(LocalDateTime.now());
         publish(order, false);
@@ -288,6 +290,7 @@ public class OrderServiceImpl implements OrderService {
             recordRefund(order);
         } else {
             order.setStatus(OrderStatus.DELIVERED);
+            order.setDeliveryFailed(false);
         }
         order.setUpdatedAt(LocalDateTime.now());
         publish(order, false);
@@ -297,8 +300,8 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public void redeliver(Long orderId) {
         Order order = lockOrder(orderId);
-        // Khách xin trả hàng luôn ở PAID, nên UNPAID là đơn COD giao thất bại.
-        if (order.getStatus() != OrderStatus.RETURN_REFUND || order.getPaymentStatus() != PaymentStatus.UNPAID) {
+        // Yêu cầu trả hàng của khách không có cờ giao thất bại, nên hai luồng không lẫn nhau.
+        if (order.getStatus() != OrderStatus.RETURN_REFUND || !order.isDeliveryFailed()) {
             throw new BusinessException("Chỉ giao lại được đơn COD giao thất bại");
         }
         quantities(order).forEach((productId, quantity) -> {
@@ -311,6 +314,7 @@ public class OrderServiceImpl implements OrderService {
         }
         order.setStatus(OrderStatus.CONFIRMED);
         order.setReturnReason(null);
+        order.setDeliveryFailed(false);
         order.setUpdatedAt(LocalDateTime.now());
         publish(order, false);
     }
@@ -391,6 +395,22 @@ public class OrderServiceImpl implements OrderService {
                 publish(order, true);
             }
         }
+    }
+
+    @Override
+    @Transactional
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
+    public int expireUnpaidOrders() {
+        int expired = 0;
+        for (Order order : orderRepository.findAll()) {
+            if (order.getStatus() == OrderStatus.NEW && order.getPaymentStatus() == PaymentStatus.UNPAID
+                    && order.getPaymentMethod() != PaymentMethod.COD && order.getCreatedAt() != null
+                    && order.getCreatedAt().isBefore(LocalDateTime.now().minusMinutes(15))) {
+                transition(order, OrderStatus.CANCELLED, "Hết hạn thanh toán");
+                expired++;
+            }
+        }
+        return expired;
     }
 
     @Override

@@ -28,14 +28,14 @@
                 <button class="btn btn-outline-danger">Hủy đơn</button>
             </form>
             <p class="mt-3 mb-0" th:if="${assignment != null}" th:text="'Shipper: ' + ${assignment.shipper.fullName}"></p>
-            <form th:if="${order.status.name() == 'CONFIRMED'}" method="post" class="mt-3"
+            <form th:if="${order.status.name() == 'CONFIRMED' or (order.status.name() == 'RETURN_REFUND' and order.deliveryFailed)}" method="post" class="mt-3"
                   th:action="@{/vendor/orders/{id}/assign(id=${order.id},storeId=${shop.id})}">
                 <label class="form-label">Shipper<select class="form-select" name="shipperId" required>
                     <option value="">Chọn tài khoản</option>
                     <option th:each="shipper : ${shippers}" th:value="${shipper.id}" th:text="${shipper.fullName}"
                             th:selected="${assignment != null and assignment.shipper.id == shipper.id}"></option>
                 </select></label>
-                <button class="btn btn-outline-dark">Phân công</button>
+                <button class="btn btn-outline-dark" th:text="${order.status.name() == 'RETURN_REFUND' ? 'Giao lại' : 'Phân công'}">Phân công</button>
             </form>
             <p class="mt-3" th:if="${order.returnReason != null}" th:text="${order.returnReason}"></p>
             <a th:if="${order.returnImageUrl != null}" th:href="@{${order.returnImageUrl}}">Xem ảnh trả hàng</a>

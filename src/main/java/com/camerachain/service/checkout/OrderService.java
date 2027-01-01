@@ -20,6 +20,7 @@ public interface OrderService {
     void changeStatus(Long orderId, OrderStatus next, String note);
     void decideReturn(Long orderId, boolean accept);
     void redeliver(Long orderId);
+    int expireUnpaidOrders();
     BigDecimal getPaymentTotal(Long userId, String reference);
     void confirmVnpayPayment(Long userId, String reference, BigDecimal amount);
     void confirmVnpayIpn(String reference, BigDecimal amount);

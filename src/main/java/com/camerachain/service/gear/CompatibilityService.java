@@ -38,7 +38,38 @@ public class CompatibilityService {
 
     @Transactional(readOnly = true)
     public List<ProductCameraSpec> listByType(ComponentType type) {
-        return specRepository.findByComponentType(type);
+        return specRepository.findByComponentType(type).stream().filter(this::isVisible).toList();
+    }
+
+    private boolean isVisible(Product p) {
+        return p.getStatus() == ProductStatus.APPROVED && p.isActive()
+                && p.getStore() != null && p.getStore().getStatus() == StoreStatus.APPROVED
+                && p.getCategory() != null && !p.getCategory().isDeleted();
+    }
+
+    private boolean isVisible(ProductCameraSpec s) {
+        return s.getProduct() != null && isVisible(s.getProduct());
+    }
+
+    private Product requireAvailable(ComponentType slot, Long productId) {
+        Product p = productRepository.findById(productId)
+                .filter(x -> x.getSpec() != null && isVisible(x))
+                .orElseThrow(() -> new BusinessException("Sản phẩm trong bộ gear hiện không thể mua"));
+        if (p.getSpec().getComponentType() != slot) {
+            throw new BusinessException(p.getName() + " không thuộc nhóm " + slotLabel(slot));
+        }
+        return p;
+    }
+
+    private String slotLabel(ComponentType slot) {
+        return switch (slot) {
+            case BODY -> "thân máy";
+            case LENS -> "ống kính";
+            case ADAPTER -> "ngàm chuyển";
+            case FLASH -> "đèn flash";
+            case FILTER -> "kính lọc";
+            case ACCESSORY -> "phụ kiện";
+        };
     }
 
     @Transactional(readOnly = true)
@@ -70,9 +101,12 @@ public class CompatibilityService {
                                     + " (" + lens.getLensMount() + " → " + body.getLensMount() + ")."));
                 } else {
                     score -= 40;
-                    List<ProductCameraSpec> suggested = specRepository
-                            .findByComponentTypeAndLensMountAndTargetMount(
-                                    ComponentType.ADAPTER, lens.getLensMount(), body.getLensMount());
+                    List<ProductCameraSpec> suggested = specRepository.findByComponentType(ComponentType.ADAPTER)
+                            .stream()
+                            .filter(this::isVisible)
+                            .filter(a -> norm(lens.getLensMount()).equalsIgnoreCase(norm(a.getLensMount()))
+                                    && norm(body.getLensMount()).equalsIgnoreCase(norm(a.getTargetMount())))
+                            .toList();
                     if (!suggested.isEmpty()) {
                         Product sugProd = suggested.get(0).getProduct();
                         issues.add(new CompatibilityIssue("ERROR", "Ngàm ống kính",
@@ -119,6 +153,7 @@ public class CompatibilityService {
                     score -= 25;
                     Optional<ProductCameraSpec> matchedFilter = specRepository.findByComponentType(ComponentType.FILTER)
                             .stream()
+                            .filter(this::isVisible)
                             .filter(f -> lt.equals(f.getFilterThreadMm()))
                             .findFirst();
                     if (matchedFilter.isPresent()) {
@@ -251,14 +286,12 @@ public class CompatibilityService {
 
         for (Map.Entry<ComponentType, Long> e : slots.entrySet()) {
             if (e.getValue() != null) {
-                Product p = productRepository.findById(e.getValue()).orElse(null);
-                if (p != null) {
-                    GearBuildItem item = new GearBuildItem();
-                    item.setBuild(build);
-                    item.setProduct(p);
-                    item.setSlot(e.getKey());
-                    build.getItems().add(item);
-                }
+                Product p = requireAvailable(e.getKey(), e.getValue());
+                GearBuildItem item = new GearBuildItem();
+                item.setBuild(build);
+                item.setProduct(p);
+                item.setSlot(e.getKey());
+                build.getItems().add(item);
             }
         }
         if (build.getItems().isEmpty()) {
@@ -274,18 +307,20 @@ public class CompatibilityService {
 
     @Transactional
     public int addBuildToCart(Long userId, GearBuildRequest req) {
-        int added = 0;
-        for (Long pid : Arrays.asList(req.getBodyId(), req.getLensId(), req.getAdapterId(),
-                req.getFlashId(), req.getFilterId(), req.getAccessoryId())) {
-            if (pid != null) {
-                cartService.addItem(userId, pid, null, 1);
-                added++;
-            }
-        }
-        if (added == 0) {
+        Map<ComponentType, Long> slots = new LinkedHashMap<>();
+        slots.put(ComponentType.BODY, req.getBodyId());
+        slots.put(ComponentType.LENS, req.getLensId());
+        slots.put(ComponentType.ADAPTER, req.getAdapterId());
+        slots.put(ComponentType.FLASH, req.getFlashId());
+        slots.put(ComponentType.FILTER, req.getFilterId());
+        slots.put(ComponentType.ACCESSORY, req.getAccessoryId());
+        slots.values().removeIf(Objects::isNull);
+        if (slots.isEmpty()) {
             throw new BusinessException("Bạn chưa chọn thiết bị nào để thêm vào giỏ");
         }
-        return added;
+        slots.forEach((slot, pid) -> requireAvailable(slot, pid));
+        slots.values().forEach(pid -> cartService.addItem(userId, pid, null, 1));
+        return slots.size();
     }
 
     private ProductCameraSpec findSpec(Long productId) {

@@ -141,6 +141,11 @@
                                 <td><span class="badge bg-secondary" th:text="${t.status}">SUCCESS</span></td>
                                 <td class="text-break" th:text="${t.note ?: '—'}"></td>
                                 <td>
+                                    <div th:if="${t.status == 'PENDING' && t.type == 'REFUND'}">
+                                        <form th:action="@{/admin/transactions/{id}/refund(id=${t.id})}" method="post">
+                                            <button class="btn btn-sm btn-success text-nowrap" type="submit">Xác nhận đã hoàn tiền</button>
+                                        </form>
+                                    </div>
                                     <div th:if="${t.status == 'PENDING' && t.type == 'WITHDRAW'}" class="d-flex flex-wrap gap-1">
                                         <form th:action="@{/admin/transactions/{id}/approve(id=${t.id})}" method="post">
                                             <button class="btn btn-sm btn-success" type="submit">Duyệt</button>
@@ -163,11 +168,11 @@
                 <div class="card-header bg-white fw-semibold"><i class="bi bi-shop me-1"></i>Top Cửa hàng nổi bật</div>
                 <div class="card-body p-0">
                     <table class="table table-hover mb-0 small">
-                        <thead class="table-light"><tr><th>Tên cửa hàng</th><th>Đánh giá</th><th>Trạng thái</th></tr></thead>
+                        <thead class="table-light"><tr><th>Tên cửa hàng</th><th>Doanh thu</th><th>Trạng thái</th></tr></thead>
                         <tbody>
                         <tr th:each="st : ${stats.topStores}">
                             <td class="fw-semibold" th:text="${st.name}">Shop</td>
-                            <td><i class="bi bi-star-fill text-warning"></i> <span th:text="${st.ratingAvg}">5.0</span></td>
+                            <td th:text="${#numbers.formatDecimal(stats.storeRevenue[st.id] ?: 0, 0, 'COMMA', 0, 'POINT')} + ' ₫'">0 ₫</td>
                             <td><span class="badge bg-success" th:text="${st.status}">APPROVED</span></td>
                         </tr>
                         </tbody>
@@ -180,12 +185,12 @@
                 <div class="card-header bg-white fw-semibold"><i class="bi bi-fire accent me-1"></i>Top Sản phẩm nổi bật</div>
                 <div class="card-body p-0">
                     <table class="table table-hover mb-0 small">
-                        <thead class="table-light"><tr><th>Sản phẩm</th><th>Giá</th><th>Đánh giá</th></tr></thead>
+                        <thead class="table-light"><tr><th>Sản phẩm</th><th>Giá</th><th>Đã bán</th></tr></thead>
                         <tbody>
                         <tr th:each="pr : ${stats.topProducts}">
                             <td th:text="${pr.name}">Product</td>
                             <td th:text="${#numbers.formatDecimal(pr.price, 0, 'COMMA', 0, 'POINT')} + ' ₫'">0</td>
-                            <td><i class="bi bi-star-fill text-warning"></i> <span th:text="${pr.ratingAvg}">5.0</span></td>
+                            <td th:text="${stats.productSold[pr.id] ?: 0}">0</td>
                         </tr>
                         </tbody>
                     </table>

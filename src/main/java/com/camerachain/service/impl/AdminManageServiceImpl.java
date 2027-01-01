@@ -65,12 +65,27 @@ public class AdminManageServiceImpl implements AdminManageService {
 
         List<Order> allOrders = orderRepo.findAll();
         List<Order> filteredOrders = allOrders.stream()
-                .filter(o -> o.getCreatedAt() == null || (!o.getCreatedAt().isBefore(since) && !o.getCreatedAt().isAfter(until)))
+                .filter(o -> o.getCreatedAt() != null && !o.getCreatedAt().isBefore(since) && !o.getCreatedAt().isAfter(until))
                 .toList();
-        BigDecimal totalRevenue = filteredOrders.stream()
-                .filter(o -> o.getStatus() == OrderStatus.DELIVERED && o.getTotal() != null)
+        List<Order> deliveredOrders = filteredOrders.stream()
+                .filter(o -> o.getStatus() == OrderStatus.DELIVERED)
+                .toList();
+        BigDecimal totalRevenue = deliveredOrders.stream()
+                .filter(o -> o.getTotal() != null)
                 .map(Order::getTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+        Map<Long, BigDecimal> storeRevenue = new HashMap<>();
+        Map<Long, Integer> productSold = new HashMap<>();
+        for (Order o : deliveredOrders) {
+            if (o.getStore() != null && o.getTotal() != null) {
+                storeRevenue.merge(o.getStore().getId(), o.getTotal(), BigDecimal::add);
+            }
+            for (OrderItem item : o.getItems()) {
+                if (item.getProduct() != null) {
+                    productSold.merge(item.getProduct().getId(), item.getQuantity(), Integer::sum);
+                }
+            }
+        }
 
         long deliveredCount = filteredOrders.stream().filter(o -> o.getStatus() == OrderStatus.DELIVERED).count();
         long shippingCount = filteredOrders.stream().filter(o -> o.getStatus() == OrderStatus.SHIPPING || o.getStatus() == OrderStatus.PICKED_UP).count();
@@ -100,11 +115,13 @@ public class AdminManageServiceImpl implements AdminManageService {
         stats.put("shippingCount", shippingCount);
         stats.put("pendingCount", pendingCount);
         stats.put("cancelledCount", cancelledCount);
+        stats.put("storeRevenue", storeRevenue);
+        stats.put("productSold", productSold);
         stats.put("topStores", storeRepo.findAll().stream()
-                .sorted(Comparator.comparingDouble(Store::getRatingAvg).reversed())
+                .sorted(Comparator.comparing((Store s) -> storeRevenue.getOrDefault(s.getId(), BigDecimal.ZERO)).reversed())
                 .limit(5).toList());
         stats.put("topProducts", productRepo.findAll().stream()
-                .sorted(Comparator.comparingDouble(Product::getRatingAvg).reversed())
+                .sorted(Comparator.comparing((Product p) -> productSold.getOrDefault(p.getId(), 0)).reversed())
                 .limit(5).toList());
         return stats;
     }
@@ -146,6 +163,12 @@ public class AdminManageServiceImpl implements AdminManageService {
     public void updateUserRole(Long userId, Long roleId) {
         User u = userRepo.findById(userId).orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng"));
         Role role = roleRepo.findById(roleId).orElseThrow(() -> new NotFoundException("Không tìm thấy vai trò"));
+        boolean isAdmin = u.getRole() != null && u.getRole().getName() == RoleName.ADMIN;
+        if (isAdmin && role.getName() != RoleName.ADMIN) {
+            long admins = userRepo.findAll().stream()
+                    .filter(x -> x.getRole() != null && x.getRole().getName() == RoleName.ADMIN).count();
+            if (admins <= 1) throw new BusinessException("Không thể đổi vai trò của Quản trị viên cuối cùng.");
+        }
         u.setRole(role);
         userRepo.save(u);
     }
@@ -170,6 +193,11 @@ public class AdminManageServiceImpl implements AdminManageService {
         Store s = storeRepo.findById(storeId).orElseThrow(() -> new NotFoundException("Không tìm thấy cửa hàng"));
         s.setStatus(status);
         storeRepo.save(s);
+        if (s.getOwner() != null) {
+            notifications.create(s.getOwner().getId(), "Cập nhật trạng thái cửa hàng",
+                    "Cửa hàng " + s.getName() + " đã chuyển sang trạng thái " + status,
+                    "/vendor?storeId=" + s.getId());
+        }
     }
 
     @Override
@@ -210,6 +238,14 @@ public class AdminManageServiceImpl implements AdminManageService {
         p.setStatus(status);
         p.setActive(status == ProductStatus.APPROVED);
         productRepo.save(p);
+        notifyProductStatus(p, status);
+    }
+
+    private void notifyProductStatus(Product p, ProductStatus status) {
+        if (p.getStore() == null || p.getStore().getOwner() == null) return;
+        notifications.create(p.getStore().getOwner().getId(), "Cập nhật trạng thái sản phẩm",
+                "Sản phẩm " + p.getName() + " đã chuyển sang trạng thái " + status,
+                "/vendor/products?storeId=" + p.getStore().getId());
     }
 
     @Override
@@ -308,6 +344,17 @@ public class AdminManageServiceImpl implements AdminManageService {
     }
 
     @Override
+    @Transactional
+    public void updateCommission(Long commissionId, BigDecimal ratePercent) {
+        if (ratePercent == null || ratePercent.compareTo(BigDecimal.ZERO) < 0 || ratePercent.compareTo(new BigDecimal("100")) > 0) {
+            throw new BusinessException("Tỷ lệ hoa hồng phải nằm trong khoảng 0 - 100%.");
+        }
+        Commission c = commissionRepo.findById(commissionId).orElseThrow(() -> new NotFoundException("Không tìm thấy gói hoa hồng"));
+        c.setRatePercent(ratePercent);
+        commissionRepo.save(c);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<Voucher> listVouchers() {
         return voucherRepo.findAll();
@@ -322,6 +369,12 @@ public class AdminManageServiceImpl implements AdminManageService {
         if (exists) throw new BusinessException("Mã voucher '" + normalizedCode + "' đã tồn tại.");
         if (discountType == DiscountType.PERCENT && (discountValue == null || discountValue.compareTo(BigDecimal.ZERO) <= 0 || discountValue.compareTo(new BigDecimal("100")) > 0)) {
             throw new BusinessException("Voucher giảm theo % phải nằm trong khoảng 1 - 100%.");
+        }
+        if (discountType != DiscountType.PERCENT && (discountValue == null || discountValue.compareTo(BigDecimal.ZERO) <= 0)) {
+            throw new BusinessException("Giá trị giảm phải lớn hơn 0.");
+        }
+        if (maxDiscount != null && maxDiscount.compareTo(BigDecimal.ZERO) < 0) {
+            throw new BusinessException("Mức giảm tối đa không được âm.");
         }
         Voucher v = new Voucher();
         v.setCode(normalizedCode);
@@ -416,6 +469,22 @@ public class AdminManageServiceImpl implements AdminManageService {
                 "Yêu cầu rút tiền #" + txId + " bị từ chối: " + normalized + ". Số tiền đã trở lại ví");
     }
 
+    @Override
+    @Transactional
+    public void confirmRefund(Long txId) {
+        Transaction tx = transactionRepo.lockById(txId).orElseThrow(() -> new NotFoundException("Không tìm thấy giao dịch"));
+        if (!"REFUND".equals(tx.getType())) throw new BusinessException("Giao dịch này không phải hoàn tiền.");
+        if (!"PENDING".equals(tx.getStatus())) throw new BusinessException("Giao dịch hoàn tiền đã được xử lý trước đó.");
+        tx.setStatus("SUCCESS");
+        tx.setNote((tx.getNote() != null ? tx.getNote() + " | " : "") + "Đã đối soát hoàn tiền");
+        transactionRepo.save(tx);
+        if (tx.getOrder() != null && tx.getOrder().getUser() != null) {
+            notifications.create(tx.getOrder().getUser().getId(), "Hoàn tiền đã được xác nhận",
+                    "Giao dịch hoàn tiền #" + txId + " của đơn #" + tx.getOrder().getId() + " đã được đối soát",
+                    "/user/orders/" + tx.getOrder().getId());
+        }
+    }
+
     private Transaction lockPendingWithdrawal(Long txId) {
         Transaction tx = transactionRepo.lockById(txId).orElseThrow(() -> new NotFoundException("Không tìm thấy giao dịch"));
         if (!"WITHDRAW".equals(tx.getType())) {
@@ -505,6 +574,7 @@ public class AdminManageServiceImpl implements AdminManageService {
         p.setStatus(status);
         p.setActive(status == ProductStatus.APPROVED);
         productRepo.save(p);
+        notifyProductStatus(p, status);
     }
 
     @Override

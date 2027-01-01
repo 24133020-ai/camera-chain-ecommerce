@@ -46,6 +46,13 @@ public class AdminController {
         return "redirect:/admin";
     }
 
+    @PostMapping("/transactions/{id}/refund")
+    public String confirmRefund(@PathVariable Long id, RedirectAttributes ra) {
+        adminService.confirmRefund(id);
+        ra.addFlashAttribute("success", "Đã xác nhận đối soát hoàn tiền.");
+        return "redirect:/admin";
+    }
+
     @GetMapping("/users")
     public String users(@RequestParam(required = false) String keyword, Model model) {
         model.addAttribute("users", adminService.listUsers(keyword));
@@ -202,6 +209,13 @@ public class AdminController {
                                    @RequestParam(required = false) String description, RedirectAttributes ra) {
         adminService.saveCommission(name, ratePercent, description);
         ra.addFlashAttribute("success", "Đã thêm gói hoa hồng.");
+        return "redirect:/admin/system";
+    }
+
+    @PostMapping("/commissions/{id}/rate")
+    public String updateCommission(@PathVariable Long id, @RequestParam BigDecimal ratePercent, RedirectAttributes ra) {
+        adminService.updateCommission(id, ratePercent);
+        ra.addFlashAttribute("success", "Đã cập nhật tỷ lệ hoa hồng.");
         return "redirect:/admin/system";
     }
 

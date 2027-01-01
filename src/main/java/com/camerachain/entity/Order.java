@@ -71,6 +71,10 @@ public class Order {
     @Column(length = 500)
     private String returnImageUrl;
 
+    /** true khi giao thất bại, phân biệt với yêu cầu trả hàng của khách cùng dùng RETURN_REFUND. */
+    @Column(nullable = false, columnDefinition = "bit default 0")
+    private boolean deliveryFailed;
+
     private LocalDateTime createdAt = LocalDateTime.now();
 
     private LocalDateTime updatedAt = LocalDateTime.now();
@@ -114,6 +118,8 @@ public class Order {
     public void setReturnReason(String returnReason) { this.returnReason = returnReason; }
     public String getReturnImageUrl() { return returnImageUrl; }
     public void setReturnImageUrl(String returnImageUrl) { this.returnImageUrl = returnImageUrl; }
+    public boolean isDeliveryFailed() { return deliveryFailed; }
+    public void setDeliveryFailed(boolean deliveryFailed) { this.deliveryFailed = deliveryFailed; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

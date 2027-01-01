@@ -36,6 +36,7 @@ public interface AdminManageService {
 
     List<Commission> listCommissions();
     void saveCommission(String name, BigDecimal ratePercent, String description);
+    void updateCommission(Long commissionId, BigDecimal ratePercent);
 
     List<Voucher> listVouchers();
     void saveVoucher(String code, DiscountType discountType, BigDecimal discountValue, BigDecimal minOrder, BigDecimal maxDiscount, Integer quantity);
@@ -49,6 +50,7 @@ public interface AdminManageService {
     List<Transaction> listTransactions(String type, String status);
     void approveWithdrawal(Long txId);
     void rejectWithdrawal(Long txId, String reason);
+    void confirmRefund(Long txId);
     List<UserLevel> listUserLevels();
     void saveUserLevel(String name, Integer minPoint, BigDecimal discountPercent);
     List<StoreLevel> listStoreLevels();

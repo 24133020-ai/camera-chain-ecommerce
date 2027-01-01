@@ -36,6 +36,7 @@ class CheckoutIntegrationTest {
     @Autowired StoreRepository stores;
     @Autowired VoucherRepository vouchers;
     @Autowired TransactionRepository transactions;
+    @Autowired OrderRepository orders;
     @Autowired VnpayService vnpay;
 
     @Test
@@ -142,6 +143,22 @@ class CheckoutIntegrationTest {
         checkout.requestReturn(buyer, id, "Cần đổi sản phẩm", null);
         checkout.decideReturn(id, true);
         assertThat(stores.findById(store).orElseThrow().getWallet()).isEqualByComparingTo(before);
+    }
+
+    @Test
+    void unpaidOnlineOrderExpiresAndReleasesStock() {
+        Long buyer = buyer("user2");
+        Product product = availableProducts().get(0);
+        int before = product.getStock();
+        cart.addItem(buyer, product.getId(), null, 1);
+        Order order = checkout.placeOrders(buyer, form(buyer, PaymentMethod.VNPAY)).get(0);
+        assertThat(products.findById(product.getId()).orElseThrow().getStock()).isEqualTo(before - 1);
+        Order stored = orders.findById(order.getId()).orElseThrow();
+        stored.setCreatedAt(java.time.LocalDateTime.now().minusMinutes(16));
+        orders.saveAndFlush(stored);
+        assertThat(checkout.expireUnpaidOrders()).isGreaterThanOrEqualTo(1);
+        assertThat(orders.findById(order.getId()).orElseThrow().getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(products.findById(product.getId()).orElseThrow().getStock()).isEqualTo(before);
     }
 
     private Callable<Order> reservation(CountDownLatch start, Long user) {

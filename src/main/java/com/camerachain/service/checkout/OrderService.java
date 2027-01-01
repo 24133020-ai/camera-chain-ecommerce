@@ -19,6 +19,7 @@ public interface OrderService {
     void requestReturn(Long userId, Long orderId, String reason, MultipartFile image);
     void changeStatus(Long orderId, OrderStatus next, String note);
     void decideReturn(Long orderId, boolean accept);
+    void redeliver(Long orderId);
     BigDecimal getPaymentTotal(Long userId, String reference);
     void confirmVnpayPayment(Long userId, String reference, BigDecimal amount);
     Order retryVnpayPayment(Long userId, Long orderId);

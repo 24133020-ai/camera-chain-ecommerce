@@ -18,6 +18,8 @@ public interface AdminManageService {
     List<Store> listStores(StoreStatus status);
     void updateStoreStatus(Long storeId, StoreStatus status);
     void updateStoreLevel(Long storeId, Long levelId);
+    List<User> listManagers();
+    void assignStoreManager(Long storeId, Long managerId);
 
     List<Product> listProducts(ProductStatus status);
     void updateProductStatus(Long productId, ProductStatus status);

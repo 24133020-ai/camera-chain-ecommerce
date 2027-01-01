@@ -3,9 +3,11 @@ package com.camerachain.service.impl;
 import com.camerachain.entity.*;
 import com.camerachain.repository.OrderRepository;
 import com.camerachain.repository.ShipperAssignmentRepository;
+import com.camerachain.repository.UserRepository;
 import com.camerachain.service.BusinessException;
 import com.camerachain.service.NotFoundException;
 import com.camerachain.service.checkout.OrderService;
+import com.camerachain.service.realtime.NotifyService;
 import com.camerachain.service.shipper.ShipperService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,11 +21,41 @@ import java.util.Map;
 public class ShipperServiceImpl implements ShipperService {
 
     private final ShipperAssignmentRepository assignmentRepo;
+    private final OrderRepository orderRepo;
+    private final UserRepository userRepo;
     private final OrderService orderService;
+    private final NotifyService notifications;
 
-    public ShipperServiceImpl(ShipperAssignmentRepository assignmentRepo, OrderService orderService) {
+    public ShipperServiceImpl(ShipperAssignmentRepository assignmentRepo, OrderRepository orderRepo,
+                              UserRepository userRepo, OrderService orderService, NotifyService notifications) {
         this.assignmentRepo = assignmentRepo;
+        this.orderRepo = orderRepo;
+        this.userRepo = userRepo;
         this.orderService = orderService;
+        this.notifications = notifications;
+    }
+
+    @Override
+    @Transactional
+    public void assign(Order order, Long shipperId, String note) {
+        if (order.getStatus() != OrderStatus.CONFIRMED) throw new BusinessException("Chỉ phân công đơn đã xác nhận");
+        User shipper = userRepo.findById(shipperId)
+                .filter(user -> user.isEnabled() && !user.isLocked() && user.getRole().getName() == RoleName.SHIPPER)
+                .orElseThrow(() -> new BusinessException("Tài khoản giao hàng không hợp lệ"));
+        // Phân công đã lấy hàng thuộc lượt giao trước, giữ lại làm lịch sử.
+        ShipperAssignment assignment = assignmentRepo.findFirstByOrderIdOrderByIdDesc(order.getId())
+                .filter(latest -> latest.getPickedAt() == null)
+                .orElseGet(ShipperAssignment::new);
+        boolean shipperChanged = assignment.getShipper() == null || !shipperId.equals(assignment.getShipper().getId());
+        assignment.setOrder(order);
+        assignment.setShipper(shipper);
+        assignment.setAssignedAt(LocalDateTime.now());
+        if (note != null && !note.isBlank()) assignment.setNote(note.strip());
+        assignmentRepo.save(assignment);
+        if (shipperChanged) {
+            notifications.create(shipperId, "Có đơn giao mới",
+                    "Bạn được phân công giao đơn #" + order.getId(), "/shipper");
+        }
     }
 
     @Override
@@ -37,17 +69,16 @@ public class ShipperServiceImpl implements ShipperService {
     @Override
     @Transactional
     public void updateDeliveryStatus(Long assignmentId, Long shipperId, OrderStatus newStatus, String note) {
+        // Khóa đơn trước khi đọc, để hai lần bấm cùng lúc không cùng thấy trạng thái cũ.
+        Order order = assignmentRepo.findOrderId(assignmentId).flatMap(orderRepo::lockById)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn giao hàng"));
         ShipperAssignment sa = assignmentRepo.findById(assignmentId)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn giao hàng"));
         if (sa.getShipper() == null || !sa.getShipper().getId().equals(shipperId)) {
             throw new BusinessException("Bạn không có quyền cập nhật đơn hàng này");
         }
-        Order order = sa.getOrder();
-        Long latestAssignmentId = assignmentRepo.findAll().stream()
-                .filter(a -> a.getOrder() != null && a.getOrder().getId().equals(order.getId()))
-                .map(ShipperAssignment::getId)
-                .max(Long::compareTo)
-                .orElse(assignmentId);
+        Long latestAssignmentId = assignmentRepo.findFirstByOrderIdOrderByIdDesc(order.getId())
+                .map(ShipperAssignment::getId).orElse(assignmentId);
         if (!latestAssignmentId.equals(assignmentId)) {
             throw new BusinessException("Đơn hàng đã được phân công lại cho lượt giao mới, không thể thao tác trên phân công cũ.");
         }

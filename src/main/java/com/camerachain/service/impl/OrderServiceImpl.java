@@ -288,12 +288,38 @@ public class OrderServiceImpl implements OrderService {
         publish(order, false);
     }
 
-    private void restoreInventory(Order order) {
+    @Override
+    @Transactional
+    public void redeliver(Long orderId) {
+        Order order = lockOrder(orderId);
+        // Khách xin trả hàng luôn ở PAID, nên UNPAID là đơn COD giao thất bại.
+        if (order.getStatus() != OrderStatus.RETURN_REFUND || order.getPaymentStatus() != PaymentStatus.UNPAID) {
+            throw new BusinessException("Chỉ giao lại được đơn COD giao thất bại");
+        }
+        quantities(order).forEach((productId, quantity) -> {
+            if (productRepository.reserveStock(productId, quantity) != 1) {
+                throw new BusinessException("Không đủ tồn kho để giao lại đơn #" + orderId);
+            }
+        });
+        if (order.getVoucher() != null && voucherRepository.redeem(order.getVoucher().getId()) != 1) {
+            throw new BusinessException("Mã giảm giá của đơn #" + orderId + " đã tắt hoặc hết lượt sử dụng");
+        }
+        order.setStatus(OrderStatus.CONFIRMED);
+        order.setReturnReason(null);
+        order.setUpdatedAt(LocalDateTime.now());
+        publish(order, false);
+    }
+
+    private Map<Long, Integer> quantities(Order order) {
         Map<Long, Integer> quantities = new TreeMap<>();
         for (OrderItem item : order.getItems()) {
             quantities.merge(item.getProduct().getId(), item.getQuantity(), Math::addExact);
         }
-        quantities.forEach(productRepository::restoreStock);
+        return quantities;
+    }
+
+    private void restoreInventory(Order order) {
+        quantities(order).forEach(productRepository::restoreStock);
         if (order.getVoucher() != null) voucherRepository.restoreUse(order.getVoucher().getId());
     }
 

@@ -5,6 +5,7 @@ import com.camerachain.repository.*;
 import com.camerachain.service.BusinessException;
 import com.camerachain.service.NotFoundException;
 import com.camerachain.service.checkout.OrderService;
+import com.camerachain.service.realtime.NotifyService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -22,14 +23,17 @@ public class VendorOrderService {
     private final UserRepository users;
     private final ShipperAssignmentRepository assignments;
     private final OrderService checkout;
+    private final NotifyService notifications;
 
     public VendorOrderService(StoreService stores, OrderRepository orders, UserRepository users,
-                              ShipperAssignmentRepository assignments, OrderService checkout) {
+                              ShipperAssignmentRepository assignments, OrderService checkout,
+                              NotifyService notifications) {
         this.stores = stores;
         this.orders = orders;
         this.users = users;
         this.assignments = assignments;
         this.checkout = checkout;
+        this.notifications = notifications;
     }
 
     public Page<Order> list(Long userId, Long storeId, OrderStatus status, Pageable page) {
@@ -81,10 +85,15 @@ public class VendorOrderService {
                 .orElseThrow(() -> new BusinessException("Tài khoản giao hàng không hợp lệ"));
         ShipperAssignment assignment = assignments.findFirstByOrderIdOrderByIdDesc(orderId)
                 .orElseGet(ShipperAssignment::new);
+        boolean shipperChanged = assignment.getShipper() == null || !shipperId.equals(assignment.getShipper().getId());
         assignment.setOrder(order);
         assignment.setShipper(shipper);
         assignment.setAssignedAt(LocalDateTime.now());
         assignments.save(assignment);
+        if (shipperChanged) {
+            notifications.create(shipperId, "Có đơn giao mới",
+                    "Bạn được phân công giao đơn #" + orderId, "/shipper");
+        }
     }
 
     private Order checkLockedOrder(Long userId, Long storeId, Long orderId) {

@@ -3,11 +3,13 @@ package com.camerachain;
 import com.camerachain.dto.CheckoutForm;
 import com.camerachain.entity.PaymentMethod;
 import com.camerachain.repository.*;
+import com.camerachain.service.BusinessException;
 import com.camerachain.service.NotFoundException;
 import com.camerachain.service.cart.CartService;
 import com.camerachain.service.checkout.OrderService;
 import com.camerachain.service.realtime.ChatService;
 import com.camerachain.service.realtime.NotifyService;
+import com.camerachain.service.vendor.VendorOrderService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +33,7 @@ class ChatServiceTest {
     @Autowired DeliveryRepository deliveries;
     @Autowired CartService carts;
     @Autowired OrderService checkout;
+    @Autowired VendorOrderService vendorOrders;
 
     @Test
     void conversationIsVisibleOnlyToItsBuyerAndShop() {
@@ -71,6 +74,37 @@ class ChatServiceTest {
         Long orderId = checkout.placeOrders(buyer, form).get(0).getId();
         assertThat(notifications.list(owner).items())
                 .anyMatch(item -> item.link().equals("/vendor/orders/" + orderId + "?storeId=" + store));
+    }
+
+    @Test
+    void acceptsTwoThousandCharactersAndRejectsLongerMessages() {
+        Long buyer = user("user");
+        Long store = stores.findByOwnerIdOrderById(user("vendor2")).get(0).getId();
+        String content = "<b>" + "a".repeat(1993) + "</b>";
+        assertThat(content).hasSize(2000);
+        assertThat(chat.send(buyer, store, null, content).content()).isEqualTo(content);
+        assertThatThrownBy(() -> chat.send(buyer, store, null, content + "a"))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void vendorAssignmentNotifiesTheShipperOnce() {
+        Long buyer = user("user2");
+        Long owner = user("vendor1");
+        Long courier = user("shipper");
+        Long store = stores.findByOwnerIdOrderById(owner).get(0).getId();
+        carts.addItem(buyer, 1L, null, 1);
+        var form = new CheckoutForm();
+        form.setAddressId(addresses.findByUserIdOrderByDefaultAddressDescIdAsc(buyer).get(0).getId());
+        form.setDeliveryId(deliveries.findByActiveTrueAndDeletedFalse().get(0).getId());
+        form.setPaymentMethod(PaymentMethod.COD);
+        Long orderId = checkout.placeOrders(buyer, form).get(0).getId();
+        vendorOrders.confirm(owner, store, orderId);
+        vendorOrders.assign(owner, store, orderId, courier);
+        vendorOrders.assign(owner, store, orderId, courier);
+        assertThat(notifications.list(courier).items())
+                .filteredOn(item -> item.link().equals("/shipper") && item.content().contains("#" + orderId))
+                .hasSize(1);
     }
 
     private Long user(String name) {

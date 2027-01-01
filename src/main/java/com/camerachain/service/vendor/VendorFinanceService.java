@@ -125,7 +125,7 @@ public class VendorFinanceService {
         }
         List<OrderItemRepository.TopProduct> products = lines.findTopProducts(storeId, OrderStatus.DELIVERED,
                 start.atStartOfDay(), PageRequest.of(0, 8));
-        var statuses = orders.countByStatus(storeId);
+        var statuses = orders.countByStatus(storeId, start.atStartOfDay(), today.plusDays(1).atStartOfDay());
         BigDecimal revenue = trend.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
         return new Dashboard(revenue, trend, products, statuses);
     }

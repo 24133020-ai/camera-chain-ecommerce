@@ -23,7 +23,7 @@
             <div class="col-md-6"><div class="card card-body"><span>Số dư ví</span><strong class="fs-4" th:text="${shop.wallet} + ' ₫'"></strong></div></div>
             <div class="col-12"><div class="card card-body"><h2 class="h5">Doanh thu theo kỳ</h2><canvas id="trend" aria-label="Biểu đồ doanh thu" role="img"></canvas></div></div>
             <div class="col-md-6"><div class="card card-body"><h2 class="h5">Sản phẩm bán chạy</h2><canvas id="top-products" aria-label="Biểu đồ sản phẩm bán chạy" role="img"></canvas></div></div>
-            <div class="col-md-6"><div class="card card-body"><h2 class="h5">Trạng thái đơn</h2><canvas id="order-states" aria-label="Biểu đồ trạng thái" role="img"></canvas></div></div>
+            <div class="col-md-6"><div class="card card-body"><h2 class="h5">Trạng thái đơn đặt trong kỳ</h2><canvas id="order-states" aria-label="Biểu đồ trạng thái đơn đặt trong kỳ" role="img"></canvas></div></div>
         </div>
         <script th:inline="javascript">
             document.addEventListener('DOMContentLoaded', () => {

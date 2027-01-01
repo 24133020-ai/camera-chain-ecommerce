@@ -27,6 +27,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -216,7 +217,11 @@ class VendorAccessTest {
         for (OrderStatus state : List.of(OrderStatus.PICKED_UP, OrderStatus.SHIPPING, OrderStatus.DELIVERED)) {
             checkout.changeStatus(order.getId(), state, null);
         }
-        assertThat(stores.findById(store.getId()).orElseThrow().getWallet()).isGreaterThan(store.getWallet());
+        BigDecimal proceeds = order.getSubtotal().subtract(order.getDiscount());
+        BigDecimal rate = commissions.findById(store.getCommission().getId()).orElseThrow().getRatePercent();
+        BigDecimal commission = proceeds.multiply(rate).movePointLeft(2).setScale(0, RoundingMode.FLOOR);
+        assertThat(stores.findById(store.getId()).orElseThrow().getWallet())
+                .isEqualByComparingTo(store.getWallet().add(proceeds).subtract(commission));
         checkout.requestReturn(buyer, order.getId(), "Đổi sản phẩm", null);
         vendorOrders.decideReturn(owner, store.getId(), order.getId(), true);
         assertThatThrownBy(() -> vendorOrders.decideReturn(owner, store.getId(), order.getId(), true))

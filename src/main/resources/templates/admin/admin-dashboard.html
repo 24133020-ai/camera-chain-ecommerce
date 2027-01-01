@@ -163,11 +163,11 @@
                 <div class="card-header bg-white fw-semibold"><i class="bi bi-shop me-1"></i>Top Cửa hàng nổi bật</div>
                 <div class="card-body p-0">
                     <table class="table table-hover mb-0 small">
-                        <thead class="table-light"><tr><th>Tên cửa hàng</th><th>Đánh giá</th><th>Trạng thái</th></tr></thead>
+                        <thead class="table-light"><tr><th>Tên cửa hàng</th><th>Doanh thu</th><th>Trạng thái</th></tr></thead>
                         <tbody>
                         <tr th:each="st : ${stats.topStores}">
                             <td class="fw-semibold" th:text="${st.name}">Shop</td>
-                            <td><i class="bi bi-star-fill text-warning"></i> <span th:text="${st.ratingAvg}">5.0</span></td>
+                            <td class="fw-bold text-success" th:text="${#numbers.formatDecimal(stats.storeRevenue[st.id] != null ? stats.storeRevenue[st.id] : 0, 0, 'COMMA', 0, 'POINT')} + ' ₫'">0 ₫</td>
                             <td><span class="badge bg-success" th:text="${st.status}">APPROVED</span></td>
                         </tr>
                         </tbody>
@@ -180,12 +180,12 @@
                 <div class="card-header bg-white fw-semibold"><i class="bi bi-fire accent me-1"></i>Top Sản phẩm nổi bật</div>
                 <div class="card-body p-0">
                     <table class="table table-hover mb-0 small">
-                        <thead class="table-light"><tr><th>Sản phẩm</th><th>Giá</th><th>Đánh giá</th></tr></thead>
+                        <thead class="table-light"><tr><th>Sản phẩm</th><th>Giá</th><th>Đã bán</th></tr></thead>
                         <tbody>
                         <tr th:each="pr : ${stats.topProducts}">
                             <td th:text="${pr.name}">Product</td>
                             <td th:text="${#numbers.formatDecimal(pr.price, 0, 'COMMA', 0, 'POINT')} + ' ₫'">0</td>
-                            <td><i class="bi bi-star-fill text-warning"></i> <span th:text="${pr.ratingAvg}">5.0</span></td>
+                            <td class="fw-bold text-dark" th:text="${stats.productSold[pr.id] != null ? stats.productSold[pr.id] : 0} + ' lượt'">0 lượt</td>
                         </tr>
                         </tbody>
                     </table>

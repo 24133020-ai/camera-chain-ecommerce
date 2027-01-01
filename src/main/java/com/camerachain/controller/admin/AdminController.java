@@ -1,7 +1,9 @@
 package com.camerachain.controller.admin;
 
 import com.camerachain.entity.*;
+import com.camerachain.security.AppUserDetails;
 import com.camerachain.service.admin.AdminManageService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -70,8 +72,9 @@ public class AdminController {
     }
 
     @PostMapping("/users/{id}/role")
-    public String updateUserRole(@PathVariable Long id, @RequestParam Long roleId, RedirectAttributes ra) {
-        adminService.updateUserRole(id, roleId);
+    public String updateUserRole(@PathVariable Long id, @RequestParam Long roleId,
+                                 @AuthenticationPrincipal AppUserDetails me, RedirectAttributes ra) {
+        adminService.updateUserRole(me != null ? me.getId() : null, id, roleId);
         ra.addFlashAttribute("success", "Đã cập nhật vai trò người dùng.");
         return "redirect:/admin/users";
     }

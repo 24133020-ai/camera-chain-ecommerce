@@ -12,6 +12,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -100,11 +101,32 @@ public class AdminManageServiceImpl implements AdminManageService {
         stats.put("shippingCount", shippingCount);
         stats.put("pendingCount", pendingCount);
         stats.put("cancelledCount", cancelledCount);
+        Map<Long, BigDecimal> storeRevenue = new HashMap<>();
+        Map<Long, Long> productSold = new HashMap<>();
+        for (Order o : filteredOrders) {
+            if (o.getStatus() == OrderStatus.DELIVERED) {
+                if (o.getStore() != null && o.getTotal() != null) {
+                    storeRevenue.merge(o.getStore().getId(), o.getTotal(), BigDecimal::add);
+                }
+                if (o.getItems() != null) {
+                    for (OrderItem item : o.getItems()) {
+                        if (item.getProduct() != null) {
+                            productSold.merge(item.getProduct().getId(), (long) item.getQuantity(), Long::sum);
+                        }
+                    }
+                }
+            }
+        }
+        stats.put("storeRevenue", storeRevenue);
+        stats.put("productSold", productSold);
         stats.put("topStores", storeRepo.findAll().stream()
-                .sorted(Comparator.comparingDouble(Store::getRatingAvg).reversed())
+                .sorted((a, b) -> storeRevenue.getOrDefault(b.getId(), BigDecimal.ZERO)
+                        .compareTo(storeRevenue.getOrDefault(a.getId(), BigDecimal.ZERO)))
                 .limit(5).toList());
         stats.put("topProducts", productRepo.findAll().stream()
-                .sorted(Comparator.comparingDouble(Product::getRatingAvg).reversed())
+                .sorted((a, b) -> Long.compare(
+                        productSold.getOrDefault(b.getId(), 0L),
+                        productSold.getOrDefault(a.getId(), 0L)))
                 .limit(5).toList());
         return stats;
     }
@@ -143,7 +165,10 @@ public class AdminManageServiceImpl implements AdminManageService {
 
     @Override
     @Transactional
-    public void updateUserRole(Long userId, Long roleId) {
+    public void updateUserRole(Long currentAdminId, Long userId, Long roleId) {
+        if (currentAdminId != null && currentAdminId.equals(userId)) {
+            throw new BusinessException("Không thể tự thay đổi vai trò của chính mình.");
+        }
         User u = userRepo.findById(userId).orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng"));
         Role role = roleRepo.findById(roleId).orElseThrow(() -> new NotFoundException("Không tìm thấy vai trò"));
         u.setRole(role);
@@ -218,13 +243,25 @@ public class AdminManageServiceImpl implements AdminManageService {
         return categoryRepo.findAll();
     }
 
+    private String toSlug(String input) {
+        String normalized = Normalizer.normalize(input.trim().toLowerCase(), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .replace('đ', 'd')
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("^-+|-+$", "");
+        return normalized.isBlank() ? "danh-muc" : normalized;
+    }
+
     @Override
     @Transactional
     public void saveCategory(String name, String slug, Long parentId) {
         if (name == null || name.isBlank()) throw new BusinessException("Tên danh mục không được để trống");
+        String finalSlug = toSlug((slug == null || slug.isBlank()) ? name : slug);
+        boolean slugExists = categoryRepo.findAll().stream().anyMatch(cat -> finalSlug.equalsIgnoreCase(cat.getSlug()));
+        if (slugExists) throw new BusinessException("Slug danh mục '" + finalSlug + "' đã tồn tại.");
         Category c = new Category();
         c.setName(name.trim());
-        c.setSlug((slug == null || slug.isBlank()) ? name.trim().toLowerCase().replaceAll("\\s+", "-") : slug.trim());
+        c.setSlug(finalSlug);
         c.setDeleted(false);
         if (parentId != null) {
             c.setParent(categoryRepo.findById(parentId).orElse(null));
@@ -237,8 +274,12 @@ public class AdminManageServiceImpl implements AdminManageService {
     public void updateCategory(Long categoryId, String name, String slug) {
         if (name == null || name.isBlank()) throw new BusinessException("Tên danh mục không được để trống");
         Category c = categoryRepo.findById(categoryId).orElseThrow(() -> new NotFoundException("Không tìm thấy danh mục"));
+        String finalSlug = toSlug((slug == null || slug.isBlank()) ? name : slug);
+        boolean slugExists = categoryRepo.findAll().stream()
+                .anyMatch(cat -> finalSlug.equalsIgnoreCase(cat.getSlug()) && !cat.getId().equals(categoryId));
+        if (slugExists) throw new BusinessException("Slug danh mục '" + finalSlug + "' đã tồn tại.");
         c.setName(name.trim());
-        if (slug != null && !slug.isBlank()) c.setSlug(slug.trim());
+        c.setSlug(finalSlug);
         categoryRepo.save(c);
     }
 

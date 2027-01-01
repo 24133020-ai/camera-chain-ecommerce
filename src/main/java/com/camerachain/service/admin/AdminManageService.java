@@ -12,7 +12,7 @@ public interface AdminManageService {
     List<User> listUsers(String keyword);
     void toggleUserActive(Long userId);
     void updateUserLevel(Long userId, Long levelId);
-    void updateUserRole(Long userId, Long roleId);
+    void updateUserRole(Long currentAdminId, Long userId, Long roleId);
     List<Role> listRoles();
 
     List<Store> listStores(StoreStatus status);

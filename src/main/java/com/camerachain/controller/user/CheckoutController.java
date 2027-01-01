@@ -163,6 +163,30 @@ public class CheckoutController {
         return "redirect:/user/orders";
     }
 
+    @GetMapping("/checkout/vnpay-ipn")
+    @ResponseBody
+    public ResponseEntity<Map<String, String>> vnpayIpn(@RequestParam Map<String, String> params) {
+        if (!vnpayService.verifySignature(params)) {
+            return ResponseEntity.ok(Map.of("RspCode", "97", "Message", "Invalid signature"));
+        }
+        if (!"00".equals(params.get("vnp_ResponseCode")) || !"00".equals(params.get("vnp_TransactionStatus"))) {
+            return ResponseEntity.ok(Map.of("RspCode", "00", "Message", "Payment not completed"));
+        }
+        try {
+            String encodedAmount = params.getOrDefault("vnp_Amount", "");
+            if (!encodedAmount.matches("[0-9]{1,17}")) {
+                return ResponseEntity.ok(Map.of("RspCode", "04", "Message", "Invalid amount"));
+            }
+            orderService.confirmVnpayIpn(params.get("vnp_TxnRef"),
+                    new BigDecimal(encodedAmount).movePointLeft(2));
+            return ResponseEntity.ok(Map.of("RspCode", "00", "Message", "Confirm Success"));
+        } catch (NotFoundException ex) {
+            return ResponseEntity.ok(Map.of("RspCode", "01", "Message", "Order not found"));
+        } catch (BusinessException ex) {
+            return ResponseEntity.ok(Map.of("RspCode", "04", "Message", ex.getMessage()));
+        }
+    }
+
     @GetMapping("/user/orders")
     public String orderHistory(@AuthenticationPrincipal AppUserDetails me,
                                @RequestParam(required = false) OrderStatus status,

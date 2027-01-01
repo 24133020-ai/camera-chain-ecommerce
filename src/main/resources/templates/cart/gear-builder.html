@@ -16,60 +16,404 @@
         </div>
     </div>
 
+    <style>
+        .rig-canvas {
+            background: radial-gradient(circle at 50% 40%, #ffffff 0%, #f1f3f5 100%);
+            border: 1px dashed #ced4da;
+            border-radius: 14px;
+            padding: 20px;
+        }
+        .rig-slot {
+            width: 148px;
+            min-height: 128px;
+            border: 2px solid #dee2e6;
+            border-radius: 12px;
+            background: #fff;
+            padding: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+        }
+        .rig-slot:hover {
+            transform: translateY(-2px);
+            border-color: #e85d04;
+            box-shadow: 0 6px 18px rgba(0,0,0,.08);
+        }
+        .rig-slot.filled { border-color: #198754; }
+        .rig-slot.filled.status-warn { border-color: #ffc107; background: #fffdf2; }
+        .rig-slot.filled.status-err { border-color: #dc3545; background: #fff5f5; }
+        .rig-slot.empty { border-style: dashed; background: #f8f9fa; color: #6c757d; }
+        .rig-slot img { width: 64px; height: 64px; object-fit: contain; }
+        .rig-connector {
+            font-size: 1.25rem;
+            font-weight: bold;
+            padding: 0 4px;
+            align-self: center;
+        }
+        .rig-conn-ok { color: #198754; }
+        .rig-conn-warn { color: #ffc107; }
+        .rig-conn-err { color: #dc3545; }
+        .gear-ac-wrap { position: relative; }
+        .gear-ac-menu {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            z-index: 1050;
+            max-height: 290px;
+            overflow-y: auto;
+            background: #fff;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            box-shadow: 0 10px 28px rgba(0,0,0,.14);
+            display: none;
+        }
+        .gear-ac-menu.show { display: block; }
+        .gear-ac-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px;
+            cursor: pointer;
+            border-bottom: 1px solid #f1f3f5;
+        }
+        .gear-ac-item:last-child { border-bottom: none; }
+        .gear-ac-item:hover { background: #f8f9fa; }
+        .gear-ac-item img { width: 42px; height: 42px; object-fit: contain; border-radius: 4px; background: #fff; border: 1px solid #eee; flex-shrink: 0; }
+        .gear-ac-name { font-size: .9rem; color: #212529; line-height: 1.25; }
+        .gear-ac-price { font-size: .85rem; font-weight: 700; color: #198754; white-space: nowrap; }
+        .rig-preview-wrap { position: relative; }
+        .rig-specs-overlay {
+            position: absolute;
+            top: calc(100% + 8px);
+            left: 0;
+            right: 0;
+            z-index: 1055;
+            background: rgba(18, 20, 23, 0.96);
+            color: #f8f9fa;
+            border-radius: 10px;
+            padding: 12px 14px;
+            text-align: left;
+            font-size: 0.78rem;
+            line-height: 1.4;
+            max-height: 260px;
+            overflow-y: auto;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .18s ease, transform .18s ease;
+            transform: translateY(-4px);
+        }
+        .rig-preview-wrap:hover .rig-specs-overlay {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0);
+        }
+    </style>
+
+    <!-- Sơ đồ lắp ráp 2D + Bản vẽ tổng thể sau khi lắp -->
+    <div class="rig-canvas mb-4">
+        <div class="row g-3 align-items-center">
+            <div class="col-lg-7">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="fw-semibold"><i class="bi bi-layers accent"></i> Mô phỏng lắp ráp 2D</span>
+                    <span class="small text-muted">Bấm vào từng ô để đổi thiết bị</span>
+                </div>
+
+                <!-- Hàng trên: Flash gắn trên nóc Body -->
+                <div class="d-flex justify-content-center mb-2">
+                    <a href="#slotFlash" class="text-decoration-none text-dark">
+                        <div class="rig-slot" id="rigCardFlash" th:classappend="${selFlash != null} ? 'filled' : 'empty'">
+                            <div class="small text-uppercase text-muted mb-1">Flash</div>
+                            <img th:src="@{${selFlash != null ? selFlash.product.mainImage : '/images/flash.svg'}}" alt="Flash">
+                            <div class="small fw-semibold text-truncate mt-1" th:text="${selFlash != null ? selFlash.product.name : 'Chưa chọn'}"></div>
+                        </div>
+                    </a>
+                </div>
+                <div class="text-center mb-1"><span class="rig-connector rig-conn-ok" id="connFlashBody"><i class="bi bi-arrow-down-up"></i></span></div>
+
+                <!-- Hàng giữa: Body ↔ Adapter ↔ Lens ↔ Filter -->
+                <div class="d-flex flex-wrap justify-content-center align-items-center gap-2">
+                    <a href="#slotBody" class="text-decoration-none text-dark">
+                        <div class="rig-slot" style="width:128px" th:classappend="${selBody != null} ? 'filled' : 'empty'">
+                            <div class="small text-uppercase text-muted mb-1">Thân máy</div>
+                            <img th:src="@{${selBody != null ? selBody.product.mainImage : '/images/mirrorless.svg'}}" alt="Body">
+                            <div class="small fw-semibold text-truncate mt-1" th:text="${selBody != null ? selBody.product.name : 'Chưa chọn'}"></div>
+                            <div class="small text-muted" th:if="${selBody != null}" th:text="${selBody.lensMount}"></div>
+                        </div>
+                    </a>
+
+                    <span class="rig-connector rig-conn-ok" id="connBodyAdapter">
+                        <i class="bi bi-arrow-left-right"></i>
+                    </span>
+
+                    <a href="#slotAdapter" class="text-decoration-none text-dark">
+                        <div class="rig-slot" style="width:116px" th:classappend="${selAdapter != null} ? 'filled' : 'empty'">
+                            <div class="small text-uppercase text-muted mb-1">Adapter</div>
+                            <img th:src="@{${selAdapter != null ? selAdapter.product.mainImage : '/images/adapter.svg'}}" alt="Adapter">
+                            <div class="small fw-semibold text-truncate mt-1" th:text="${selAdapter != null ? selAdapter.product.name : 'Tùy chọn'}"></div>
+                        </div>
+                    </a>
+
+                    <span class="rig-connector rig-conn-ok" id="connAdapterLens">
+                        <i class="bi bi-arrow-left-right"></i>
+                    </span>
+
+                    <a href="#slotLens" class="text-decoration-none text-dark">
+                        <div class="rig-slot" id="rigCardLens" style="width:128px" th:classappend="${selLens != null} ? 'filled' : 'empty'">
+                            <div class="small text-uppercase text-muted mb-1">Ống kính</div>
+                            <img th:src="@{${selLens != null ? selLens.product.mainImage : '/images/lens.svg'}}" alt="Lens">
+                            <div class="small fw-semibold text-truncate mt-1" th:text="${selLens != null ? selLens.product.name : 'Chưa chọn'}"></div>
+                            <div class="small text-muted" th:if="${selLens != null}" th:text="${selLens.lensMount}"></div>
+                        </div>
+                    </a>
+
+                    <span class="rig-connector rig-conn-ok" id="connLensFilter"><i class="bi bi-arrow-left-right"></i></span>
+
+                    <a href="#slotFilter" class="text-decoration-none text-dark">
+                        <div class="rig-slot" id="rigCardFilter" style="width:116px" th:classappend="${selFilter != null} ? 'filled' : 'empty'">
+                            <div class="small text-uppercase text-muted mb-1">Filter</div>
+                            <img th:src="@{${selFilter != null ? selFilter.product.mainImage : '/images/filter.svg'}}" alt="Filter">
+                            <div class="small fw-semibold text-truncate mt-1" th:text="${selFilter != null ? selFilter.product.name : 'Tùy chọn'}"></div>
+                            <div class="small text-muted" th:if="${selFilter != null and selFilter.filterThreadMm != null}" th:text="'Ø' + ${selFilter.filterThreadMm} + 'mm'"></div>
+                        </div>
+                    </a>
+                </div>
+
+                <!-- Hàng dưới: Phụ kiện (Pin / Thẻ nhớ) -->
+                <div class="d-flex justify-content-center mt-3">
+                    <a href="#slotAccessory" class="text-decoration-none text-dark">
+                        <div class="rig-slot" id="rigCardAccessory" style="width:200px;min-height:80px" th:classappend="${selAccessory != null} ? 'filled' : 'empty'">
+                            <div class="small text-uppercase text-muted mb-1">Phụ kiện (Pin / Thẻ nhớ)</div>
+                            <div class="small fw-semibold text-truncate" th:text="${selAccessory != null ? selAccessory.product.name : 'Chưa chọn'}"></div>
+                        </div>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Cột phải: Bản vẽ 2D sau khi lắp ghép hoàn chỉnh -->
+            <div class="col-lg-5">
+                <div class="bg-white border rounded-3 p-3 text-center h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-semibold small text-uppercase text-muted"><i class="bi bi-camera-fill accent"></i> Mẫu 2D sau khi lắp</span>
+                        <span class="badge"
+                              th:classappend="${result.overallStatus == 'OK'} ? 'text-bg-success' : (${result.overallStatus == 'WARNING'} ? 'text-bg-warning' : 'text-bg-danger')"
+                              th:text="${result.overallStatus == 'OK'} ? 'Khớp hoàn chỉnh' : (${result.overallStatus == 'WARNING'} ? 'Có lưu ý' : 'Lệch tương thích')"></span>
+                    </div>
+
+                    <div class="rig-preview-wrap">
+                    <svg viewBox="0 0 380 220" class="w-100" style="max-height:220px" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="0" y="0" width="380" height="220" rx="10" fill="#f8f9fa"/>
+                        <!-- Đế đứng / shadow -->
+                        <ellipse cx="195" cy="196" rx="125" ry="10" fill="#dee2e6"/>
+
+                        <!-- FLASH (trên hot-shoe) -->
+                        <g th:attr="opacity=${selFlash != null ? '1' : '0.25'}">
+                            <rect x="92" y="22" width="46" height="44" rx="6" fill="#2b3035"/>
+                            <rect x="96" y="26" width="38" height="20" rx="3" fill="#ffe082"/>
+                            <rect x="104" y="66" width="22" height="16" rx="2" fill="#495057"/>
+                            <rect x="98" y="80" width="34" height="7" rx="2" fill="#6c757d"/>
+                            <text x="115" y="16" text-anchor="middle" font-size="10" fill="#495057" font-weight="600"
+                                  th:text="${selFlash != null ? 'FLASH' : 'Flash (trống)'}"></text>
+                        </g>
+
+                        <!-- BODY (thân máy) -->
+                        <g th:attr="opacity=${selBody != null ? '1' : '0.35'}">
+                            <path d="M55,95 Q55,86 65,86 L158,86 Q168,86 168,96 L168,176 Q168,186 158,186 L65,186 Q55,186 55,176 Z" fill="#121417"/>
+                            <rect x="64" y="96" width="24" height="80" rx="6" fill="#212529"/>
+                            <rect x="96" y="102" width="56" height="46" rx="4" fill="#343a40"/>
+                            <circle cx="152" cy="98" r="5" fill="#e85d04"/>
+                            <text x="111" y="168" text-anchor="middle" font-size="10" fill="#f8f9fa" font-weight="600"
+                                  th:text="${selBody != null ? selBody.lensMount : 'BODY'}"></text>
+                        </g>
+
+                        <!-- Vòng ngàm chuyển ADAPTER -->
+                        <g th:if="${selAdapter != null}">
+                            <rect x="168" y="103" width="24" height="66" rx="3" fill="#6c757d" stroke="#e85d04" stroke-width="2"/>
+                            <line x1="174" y1="103" x2="174" y2="169" stroke="#adb5bd" stroke-width="1"/>
+                            <line x1="186" y1="103" x2="186" y2="169" stroke="#adb5bd" stroke-width="1"/>
+                            <text x="180" y="96" text-anchor="middle" font-size="9" fill="#e85d04" font-weight="700">ADAPTER</text>
+                        </g>
+
+                        <!-- LENS (ống kính) -->
+                        <g th:attr="opacity=${selLens != null ? '1' : '0.3'}, transform=${selAdapter != null ? 'translate(24,0)' : 'translate(0,0)'}">
+                            <rect x="168" y="98" width="110" height="76" rx="5" fill="#212529"
+                                  th:attr="stroke=${result.overallStatus == 'ERROR' ? '#dc3545' : (result.overallStatus == 'WARNING' ? '#ffc107' : '#198754')}, stroke-width='2.5'"/>
+                            <!-- Vòng zoom & lấy nét -->
+                            <rect x="184" y="100" width="28" height="72" fill="#343a40"/>
+                            <rect x="232" y="100" width="22" height="72" fill="#343a40"/>
+                            <line x1="274" y1="98" x2="274" y2="174" stroke="#e85d04" stroke-width="3"/>
+                            <text x="223" y="140" text-anchor="middle" font-size="10" fill="#f8f9fa" font-weight="600"
+                                  th:text="${selLens != null ? selLens.lensMount : 'LENS'}"></text>
+                        </g>
+
+                        <!-- FILTER (đầu ống kính) -->
+                        <g th:if="${selFilter != null}" th:attr="transform=${selAdapter != null ? 'translate(24,0)' : 'translate(0,0)'}">
+                            <rect x="278" y="94" width="14" height="84" rx="3" fill="#0dcaf0" fill-opacity="0.35" stroke="#0d6efd" stroke-width="2"/>
+                            <text x="285" y="88" text-anchor="middle" font-size="9" fill="#0d6efd" font-weight="700"
+                                  th:text="${selFilter.filterThreadMm != null ? ('Ø' + selFilter.filterThreadMm) : 'FILTER'}"></text>
+                        </g>
+
+                        <!-- PHỤ KIỆN badge -->
+                        <g th:if="${selAccessory != null}">
+                            <rect x="16" y="16" width="66" height="22" rx="11" fill="#198754"/>
+                            <text x="49" y="31" text-anchor="middle" font-size="9" fill="#fff" font-weight="600">+ Phụ kiện</text>
+                        </g>
+                    </svg>
+                    <div class="rig-specs-overlay">
+                        <div class="fw-semibold text-warning mb-2"><i class="bi bi-info-circle"></i> Thông số bộ Gear hiện tại</div>
+                        <div th:if="${selBody == null and selLens == null and selAdapter == null and selFlash == null and selFilter == null and selAccessory == null}" class="text-white-50">
+                            Chưa có thiết bị nào được chọn.
+                        </div>
+                        <div class="mb-1" th:if="${selBody != null}">
+                            <strong class="text-info">Body:</strong> <span th:text="${selBody.product.name}"></span>
+                            <div class="text-white-50" th:text="(${selBody.lensMount} ?: '') + ' · ' + (${selBody.sensorFormat} ?: '') + (${selBody.batteryCode != null} ? (' · Pin ' + ${selBody.batteryCode}) : '') + (${selBody.weightGram != null} ? (' · ' + ${selBody.weightGram} + 'g') : '')"></div>
+                        </div>
+                        <div class="mb-1" th:if="${selLens != null}">
+                            <strong class="text-info">Lens:</strong> <span th:text="${selLens.product.name}"></span>
+                            <div class="text-white-50" th:text="(${selLens.lensMount} ?: '') + ' · ' + (${selLens.sensorFormat} ?: '') + (${selLens.focalLength != null} ? (' · ' + ${selLens.focalLength}) : '') + (${selLens.filterThreadMm != null} ? (' · Ø' + ${selLens.filterThreadMm} + 'mm') : '') + (${selLens.weightGram != null} ? (' · ' + ${selLens.weightGram} + 'g') : '')"></div>
+                        </div>
+                        <div class="mb-1" th:if="${selAdapter != null}">
+                            <strong class="text-info">Adapter:</strong> <span th:text="${selAdapter.product.name}"></span>
+                            <div class="text-white-50" th:text="(${selAdapter.lensMount} ?: '') + ' → ' + (${selAdapter.targetMount} ?: '') + (${selAdapter.weightGram != null} ? (' · ' + ${selAdapter.weightGram} + 'g') : '')"></div>
+                        </div>
+                        <div class="mb-1" th:if="${selFlash != null}">
+                            <strong class="text-info">Flash:</strong> <span th:text="${selFlash.product.name}"></span>
+                            <div class="text-white-50" th:text="'Chân ' + (${selFlash.hotShoeType} ?: '') + (${selFlash.weightGram != null} ? (' · ' + ${selFlash.weightGram} + 'g') : '')"></div>
+                        </div>
+                        <div class="mb-1" th:if="${selFilter != null}">
+                            <strong class="text-info">Filter:</strong> <span th:text="${selFilter.product.name}"></span>
+                            <div class="text-white-50" th:text="(${selFilter.filterThreadMm != null} ? ('Ø' + ${selFilter.filterThreadMm} + 'mm') : '') + (${selFilter.weightGram != null} ? (' · ' + ${selFilter.weightGram} + 'g') : '')"></div>
+                        </div>
+                        <div class="mb-1" th:if="${selAccessory != null}">
+                            <strong class="text-info">Phụ kiện:</strong> <span th:text="${selAccessory.product.name}"></span>
+                            <div class="text-white-50" th:text="(${selAccessory.batteryCode != null} ? ('Pin ' + ${selAccessory.batteryCode}) : '') + (${selAccessory.cardSlotType != null} ? (' · Thẻ ' + ${selAccessory.cardSlotType}) : '') + (${selAccessory.weightGram != null} ? (' · ' + ${selAccessory.weightGram} + 'g') : '')"></div>
+                        </div>
+                    </div>
+                    </div>
+
+                    <div class="small text-muted mt-1">
+                        <span th:text="${result.totalWeightGram} + ' g'"></span> ·
+                        <strong class="accent" th:text="${#numbers.formatDecimal(result.totalPrice,1,'POINT',0,'COMMA')} + ' ₫'"></strong>
+                    </div>
+
+                    <div class="alert alert-warning py-1 px-2 small mt-2 mb-0 text-start"
+                         th:if="${result.overallStatus == 'WARNING'}">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <strong>Có lưu ý tương thích:</strong> xem chi tiết các mục màu vàng bên phải để cân nhắc trước khi đặt hàng.
+                    </div>
+                    <div class="alert alert-danger py-1 px-2 small mt-2 mb-0 text-start"
+                         th:if="${result.overallStatus == 'ERROR'}">
+                        <i class="bi bi-x-octagon-fill"></i>
+                        <strong>Không tương thích:</strong> xem chi tiết các mục màu đỏ và gợi ý thay thế bên phải.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="row g-4">
         <!-- Cột trái (70%): Chọn từng thiết bị -->
         <div class="col-lg-8">
             <form method="get" th:action="@{/gear-builder}" id="gearForm" class="d-flex flex-column gap-3">
-                <div class="card card-body">
+                <div class="card card-body" id="slotBody">
                     <label class="form-label fw-semibold"><i class="bi bi-camera accent"></i> 1. Thân máy (Body)</label>
-                    <select class="form-select" name="bodyId" onchange="this.form.submit()">
+                    <div class="gear-ac-wrap mb-2">
+                        <input type="search" class="form-control form-control-sm gear-search" autocomplete="off" placeholder="Gõ để tìm thân máy (vd: Sony, A7, Canon, R6)...">
+                        <div class="gear-ac-menu"></div>
+                    </div>
+                    <select class="form-select d-none" name="bodyId" onchange="this.form.submit()">
                         <option value="">-- Chọn thân máy --</option>
                         <option th:each="s : ${bodies}" th:value="${s.product.id}" th:selected="${req.bodyId == s.product.id}"
+                                th:data-img="@{${s.product.mainImage}}"
+                                th:data-name="${s.product.name}"
+                                th:data-meta="${s.lensMount} + ' · ' + ${s.sensorFormat}"
+                                th:data-price="${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫'"
                                 th:text="${s.product.name} + ' · ' + ${s.lensMount} + ' · ' + ${s.sensorFormat} + ' (' + ${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫)'"></option>
                     </select>
                 </div>
 
-                <div class="card card-body">
+                <div class="card card-body" id="slotLens">
                     <label class="form-label fw-semibold"><i class="bi bi-circle accent"></i> 2. Ống kính (Lens)</label>
-                    <select class="form-select" name="lensId" onchange="this.form.submit()">
+                    <div class="gear-ac-wrap mb-2">
+                        <input type="search" class="form-control form-control-sm gear-search" autocomplete="off" placeholder="Gõ để tìm ống kính (vd: 50mm, 24-70, Sony E)...">
+                        <div class="gear-ac-menu"></div>
+                    </div>
+                    <select class="form-select d-none" name="lensId" onchange="this.form.submit()">
                         <option value="">-- Chọn ống kính --</option>
                         <option th:each="s : ${lenses}" th:value="${s.product.id}" th:selected="${req.lensId == s.product.id}"
+                                th:data-img="@{${s.product.mainImage}}"
+                                th:data-name="${s.product.name}"
+                                th:data-meta="${s.lensMount} + ' · ' + ${s.sensorFormat}"
+                                th:data-price="${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫'"
                                 th:text="${s.product.name} + ' · ' + ${s.lensMount} + ' · ' + ${s.sensorFormat} + ' (' + ${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫)'"></option>
                     </select>
                 </div>
 
-                <div class="card card-body">
+                <div class="card card-body" id="slotAdapter">
                     <label class="form-label fw-semibold"><i class="bi bi-plug accent"></i> 3. Ngàm chuyển (Mount Adapter - nếu lệch ngàm)</label>
-                    <select class="form-select" name="adapterId" onchange="this.form.submit()">
+                    <div class="gear-ac-wrap mb-2">
+                        <input type="search" class="form-control form-control-sm gear-search" autocomplete="off" placeholder="Gõ để tìm ngàm chuyển (vd: EF, RF, Sony)...">
+                        <div class="gear-ac-menu"></div>
+                    </div>
+                    <select class="form-select d-none" name="adapterId" onchange="this.form.submit()">
                         <option value="">-- Không dùng ngàm chuyển --</option>
                         <option th:each="s : ${adapters}" th:value="${s.product.id}" th:selected="${req.adapterId == s.product.id}"
+                                th:data-img="@{${s.product.mainImage}}"
+                                th:data-name="${s.product.name}"
+                                th:data-meta="${s.lensMount} + ' → ' + ${s.targetMount}"
+                                th:data-price="${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫'"
                                 th:text="${s.product.name} + ' (' + ${s.lensMount} + ' → ' + ${s.targetMount} + ') - ' + ${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫'"></option>
                     </select>
                 </div>
 
-                <div class="card card-body">
+                <div class="card card-body" id="slotFlash">
                     <label class="form-label fw-semibold"><i class="bi bi-lightning accent"></i> 4. Đèn Flash</label>
-                    <select class="form-select" name="flashId" onchange="this.form.submit()">
+                    <div class="gear-ac-wrap mb-2">
+                        <input type="search" class="form-control form-control-sm gear-search" autocomplete="off" placeholder="Gõ để tìm đèn flash (vd: Godox, Sony, Canon)...">
+                        <div class="gear-ac-menu"></div>
+                    </div>
+                    <select class="form-select d-none" name="flashId" onchange="this.form.submit()">
                         <option value="">-- Không chọn đèn Flash --</option>
                         <option th:each="s : ${flashes}" th:value="${s.product.id}" th:selected="${req.flashId == s.product.id}"
+                                th:data-img="@{${s.product.mainImage}}"
+                                th:data-name="${s.product.name}"
+                                th:data-meta="'Chân ' + ${s.hotShoeType}"
+                                th:data-price="${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫'"
                                 th:text="${s.product.name} + ' · Chân ' + ${s.hotShoeType} + ' (' + ${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫)'"></option>
                     </select>
                 </div>
 
-                <div class="card card-body">
+                <div class="card card-body" id="slotFilter">
                     <label class="form-label fw-semibold"><i class="bi bi-vinyl accent"></i> 5. Kính lọc (Filter)</label>
-                    <select class="form-select" name="filterId" onchange="this.form.submit()">
+                    <div class="gear-ac-wrap mb-2">
+                        <input type="search" class="form-control form-control-sm gear-search" autocomplete="off" placeholder="Gõ để tìm filter (vd: 67mm, 77mm, ND, UV)...">
+                        <div class="gear-ac-menu"></div>
+                    </div>
+                    <select class="form-select d-none" name="filterId" onchange="this.form.submit()">
                         <option value="">-- Không chọn Filter --</option>
                         <option th:each="s : ${filters}" th:value="${s.product.id}" th:selected="${req.filterId == s.product.id}"
+                                th:data-img="@{${s.product.mainImage}}"
+                                th:data-name="${s.product.name}"
+                                th:data-meta="'Ø' + ${s.filterThreadMm} + 'mm'"
+                                th:data-price="${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫'"
                                 th:text="${s.product.name} + ' · Ø' + ${s.filterThreadMm} + 'mm (' + ${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫)'"></option>
                     </select>
                 </div>
 
-                <div class="card card-body">
+                <div class="card card-body" id="slotAccessory">
                     <label class="form-label fw-semibold"><i class="bi bi-sd-card accent"></i> 6. Phụ kiện (Pin / Thẻ nhớ)</label>
-                    <select class="form-select" name="accessoryId" onchange="this.form.submit()">
+                    <div class="gear-ac-wrap mb-2">
+                        <input type="search" class="form-control form-control-sm gear-search" autocomplete="off" placeholder="Gõ để tìm phụ kiện (vd: pin, thẻ nhớ, SD)...">
+                        <div class="gear-ac-menu"></div>
+                    </div>
+                    <select class="form-select d-none" name="accessoryId" onchange="this.form.submit()">
                         <option value="">-- Không chọn phụ kiện --</option>
                         <option th:each="s : ${accessories}" th:value="${s.product.id}" th:selected="${req.accessoryId == s.product.id}"
+                                th:data-img="@{${s.product.mainImage}}"
+                                th:data-name="${s.product.name}"
+                                th:data-meta="${s.brand}"
+                                th:data-price="${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫'"
                                 th:text="${s.product.name} + ' (' + ${#numbers.formatDecimal(s.product.currentPrice,1,'POINT',0,'COMMA')} + ' ₫)'"></option>
                     </select>
                 </div>
@@ -119,7 +463,9 @@
 
                 <div class="small text-muted mb-3" th:text="${result.purposeSummary}"></div>
 
-                <div class="alert py-2 px-3 small mb-2" th:each="issue : ${result.issues}"
+                <div class="alert py-2 px-3 small mb-2 gear-issue-item" th:each="issue : ${result.issues}"
+                     th:data-category="${issue.category}"
+                     th:data-level="${issue.level}"
                      th:classappend="${issue.level == 'OK'} ? 'alert-success' : (${issue.level == 'WARNING'} ? 'alert-warning' : 'alert-danger')">
                     <strong th:text="${issue.category} + ': '"></strong>
                     <span th:text="${issue.message}"></span>
@@ -181,6 +527,136 @@
             </div>
         </div>
     </div>
+
+    <script>
+        (function () {
+            function esc(s) {
+                return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            }
+            function highlight(text, q) {
+                const safe = esc(text);
+                if (!q) return safe;
+                const re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+                return safe.replace(re, '<strong>$1</strong>');
+            }
+            document.querySelectorAll('.gear-ac-wrap').forEach(function (wrap) {
+                const input = wrap.querySelector('.gear-search');
+                const menu = wrap.querySelector('.gear-ac-menu');
+                const select = wrap.nextElementSibling;
+                if (!input || !menu || !select || select.tagName !== 'SELECT') return;
+
+                const selectedOpt = select.options[select.selectedIndex];
+                const savedName = (selectedOpt && selectedOpt.value) ? (selectedOpt.dataset.name || selectedOpt.text) : '';
+                if (savedName) {
+                    input.value = savedName;
+                }
+
+                const items = Array.from(select.options).slice(1).map(opt => ({
+                    value: opt.value,
+                    name: opt.dataset.name || opt.text,
+                    meta: opt.dataset.meta || '',
+                    price: opt.dataset.price || '',
+                    img: opt.dataset.img || '/images/accessory.svg',
+                    search: (opt.text || '').toLowerCase()
+                }));
+
+                function render() {
+                    const q = input.value.trim().toLowerCase();
+                    const matched = q ? items.filter(it => it.search.includes(q)) : items;
+                    menu.innerHTML = '';
+
+                    if (select.value) {
+                        const clearRow = document.createElement('div');
+                        clearRow.className = 'gear-ac-item text-danger';
+                        clearRow.innerHTML =
+                            '<i class="bi bi-x-circle fs-5 px-2"></i>' +
+                            '<div class="flex-grow-1"><div class="gear-ac-name fw-semibold">Bỏ chọn thiết bị này</div>' +
+                            '<div class="small text-muted">Không lắp mục này trong bộ Gear</div></div>';
+                        clearRow.addEventListener('mousedown', function (e) {
+                            e.preventDefault();
+                            select.value = '';
+                            select.form.submit();
+                        });
+                        menu.appendChild(clearRow);
+                    }
+
+                    if (matched.length === 0) {
+                        const empty = document.createElement('div');
+                        empty.className = 'p-3 text-muted small text-center';
+                        empty.textContent = 'Không tìm thấy thiết bị phù hợp';
+                        menu.appendChild(empty);
+                    } else {
+                        matched.forEach(it => {
+                            const row = document.createElement('div');
+                            row.className = 'gear-ac-item';
+                            row.innerHTML =
+                                '<img src="' + esc(it.img) + '" alt="">' +
+                                '<div class="flex-grow-1 min-w-0">' +
+                                    '<div class="gear-ac-name text-truncate">' + highlight(it.name, q) + '</div>' +
+                                    '<div class="small text-muted">' + esc(it.meta) + '</div>' +
+                                '</div>' +
+                                '<div class="gear-ac-price">' + esc(it.price) + '</div>';
+                            row.addEventListener('mousedown', function (e) {
+                                e.preventDefault();
+                                select.value = it.value;
+                                select.form.submit();
+                            });
+                            menu.appendChild(row);
+                        });
+                    }
+                    menu.classList.add('show');
+                }
+
+                input.addEventListener('focus', render);
+                input.addEventListener('input', render);
+                input.addEventListener('blur', function () {
+                    setTimeout(() => {
+                        menu.classList.remove('show');
+                        if (savedName && !input.value.trim()) {
+                            input.value = savedName;
+                        }
+                    }, 150);
+                });
+            });
+
+            // Đồng bộ màu cảnh báo (xanh / vàng / đỏ) trên sơ đồ 2D theo từng mục chẩn đoán
+            const rank = { OK: 0, WARNING: 1, ERROR: 2 };
+            const worst = (a, b) => (rank[b] > rank[a] ? b : a);
+            const catLevels = {};
+            document.querySelectorAll('.gear-issue-item').forEach(el => {
+                const cat = el.dataset.category || '';
+                const lvl = el.dataset.level || 'OK';
+                catLevels[cat] = worst(catLevels[cat] || 'OK', lvl);
+            });
+            function applyConn(id, lvl) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.classList.remove('rig-conn-ok', 'rig-conn-warn', 'rig-conn-err');
+                el.classList.add(lvl === 'ERROR' ? 'rig-conn-err' : (lvl === 'WARNING' ? 'rig-conn-warn' : 'rig-conn-ok'));
+            }
+            function applyCard(id, lvl) {
+                const el = document.getElementById(id);
+                if (!el || !el.classList.contains('filled')) return;
+                el.classList.remove('status-warn', 'status-err');
+                if (lvl === 'ERROR') el.classList.add('status-err');
+                else if (lvl === 'WARNING') el.classList.add('status-warn');
+            }
+            const flashLvl = catLevels['Chân đèn Flash'] || 'OK';
+            const mountLvl = worst(catLevels['Ngàm ống kính'] || 'OK', catLevels['Ngàm ống kính + Adapter'] || 'OK');
+            const sensorLvl = catLevels['Cảm biến & Độ phủ'] || 'OK';
+            const filterLvl = catLevels['Đường kính Filter'] || 'OK';
+            const accLvl = worst(catLevels['Pin dự phòng'] || 'OK', catLevels['Thẻ nhớ'] || 'OK');
+
+            applyConn('connFlashBody', flashLvl);
+            applyCard('rigCardFlash', flashLvl);
+            applyConn('connBodyAdapter', mountLvl);
+            applyConn('connAdapterLens', mountLvl);
+            applyCard('rigCardLens', worst(mountLvl, sensorLvl));
+            applyConn('connLensFilter', filterLvl);
+            applyCard('rigCardFilter', filterLvl);
+            applyCard('rigCardAccessory', accLvl);
+        })();
+    </script>
 </div>
 </body>
 </html>

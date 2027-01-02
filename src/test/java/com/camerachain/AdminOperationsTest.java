@@ -123,6 +123,9 @@ class AdminOperationsTest {
         Long failed = latest(order).getId();
         deliver(failed, first, OrderStatus.RETURN_REFUND);
         assertThat(stock(product)).isEqualTo(20);
+        Order legacyOrder = orders.findById(order).orElseThrow();
+        legacyOrder.setDeliveryFailed(false);
+        orders.saveAndFlush(legacyOrder);
 
         admin.assignOrderToShipper(manager(), order, second, null);
         assertThat(stock(product)).isEqualTo(19);
@@ -227,6 +230,47 @@ class AdminOperationsTest {
                 .andExpect(content().string(containsString("Ngân hàng thử 0001")))
                 .andExpect(content().string(containsString("name=\"period\" value=\"year\"")))
                 .andExpect(content().string(containsString("name=\"reason\"")));
+    }
+
+    @Test
+    void buyerReturnCannotBeRedeliveredAndRefundIsReconciledOnce() {
+        Product product = stocked(10);
+        Long order = confirmedOrder(product, null);
+        Long courier = shipper("return-courier");
+        admin.assignOrderToShipper(manager(), order, courier, null);
+        deliver(latest(order).getId(), courier, OrderStatus.DELIVERED);
+        checkout.requestReturn(user("user"), order, "Máy bị lỗi", null);
+        assertThatThrownBy(() -> admin.assignOrderToShipper(manager(), order, courier, null))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> checkout.redeliver(order)).isInstanceOf(BusinessException.class);
+
+        checkout.decideReturn(order, true);
+        Long refund = transactions.findAll().stream()
+                .filter(t -> t.getOrder() != null && t.getOrder().getId().equals(order) && "REFUND".equals(t.getType()))
+                .findFirst().orElseThrow().getId();
+        admin.confirmRefund(refund);
+        assertThat(transactions.findById(refund).orElseThrow().getStatus()).isEqualTo("SUCCESS");
+        assertThatThrownBy(() -> admin.confirmRefund(refund)).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void lastAdminRoleIsProtectedAndStatusChangesNotifyTheShop() {
+        User adminUser = users.findByEmailIgnoreCase("admin@camera.test").orElseThrow();
+        Role userRole = roles.findByName(RoleName.USER).orElseThrow();
+        if (users.findAll().stream().filter(u -> u.getRole().getName() == RoleName.ADMIN).count() == 1) {
+            assertThatThrownBy(() -> admin.updateUserRole(null, adminUser.getId(), userRole.getId()))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessageContaining("Quản trị viên cuối cùng");
+        }
+        Product product = stocked(5);
+        admin.updateProductStatus(product.getId(), ProductStatus.BANNED);
+        assertThat(notifications.list(shop().getOwner().getId()).items())
+                .anyMatch(item -> item.content().contains(product.getName()));
+        Store store = shop();
+        admin.updateStoreStatus(store.getId(), StoreStatus.APPROVED);
+        assertThat(notifications.list(store.getOwner().getId()).items())
+                .anyMatch(item -> item.content().contains(store.getName()));
     }
 
     private void assertUnchanged(Long order, Long assignment, Product product, int stock, Voucher voucher, int used) {

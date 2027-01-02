@@ -11,6 +11,7 @@ import java.util.EnumSet;
 
 /** Chạy được bằng "mvn spring-boot:run" (Tomcat nhúng) hoặc đóng gói WAR chép vào Tomcat 10.1. */
 @SpringBootApplication
+@org.springframework.scheduling.annotation.EnableScheduling
 public class CameraChainApplication extends SpringBootServletInitializer {
     @Override
     public void onStartup(ServletContext servletContext) throws ServletException {

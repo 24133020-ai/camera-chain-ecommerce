@@ -34,4 +34,9 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from Order o where o.id = :id")
     Optional<Order> lockById(@Param("id") Long id);
+
+    @Query("select o.id from Order o where o.status = :status and o.paymentStatus = :paymentStatus "
+            + "and o.paymentMethod <> :excludedMethod and o.createdAt < :cutoff order by o.id")
+    List<Long> findOrderIdsBefore(OrderStatus status, PaymentStatus paymentStatus, PaymentMethod excludedMethod,
+                                  LocalDateTime cutoff);
 }

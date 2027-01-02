@@ -13,6 +13,11 @@
                 <option th:each="st : ${stores}" th:value="${st.id}" th:text="${st.name}"
                         th:selected="${selectedStoreId != null && selectedStoreId == st.id}"></option>
             </select>
+            <select name="orderStatus" class="form-select form-select-sm" style="width:auto">
+                <option value="">-- Tất cả trạng thái --</option>
+                <option th:each="st : ${T(com.camerachain.entity.OrderStatus).values()}" th:value="${st.name()}"
+                        th:text="${st.name()}" th:selected="${param.orderStatus == st.name()}"></option>
+            </select>
             <button class="btn btn-sm btn-outline-dark" type="submit">Lọc</button>
         </form>
     </div>
@@ -30,11 +35,11 @@
                     <td class="fw-bold" th:text="'#' + ${o.id}">#1</td>
                     <td th:text="${o.user != null ? o.user.fullName : ''}">Khách</td>
                     <td th:text="${#numbers.formatDecimal(o.total, 0, 'COMMA', 0, 'POINT')} + ' ₫'">0</td>
-                    <td><span class="badge bg-info text-dark" th:text="${o.status}">CONFIRMED</span></td>
+                    <td><span class="badge bg-info text-dark"><th:block th:replace="~{vendor/fragments :: stateLabel(${o.status.name()})}"></th:block></span></td>
                     <td>
-                        <span th:if="${o.status.name() == 'DELIVERED' || o.status.name() == 'CANCELLED'}"
-                              class="text-muted small"><i class="bi bi-lock-fill me-1"></i>Đơn đã kết thúc</span>
-                        <form th:unless="${o.status.name() == 'DELIVERED' || o.status.name() == 'CANCELLED'}"
+                        <span th:if="${o.status.name() != 'CONFIRMED' and !o.redeliverable}"
+                              class="text-muted small"><i class="bi bi-lock-fill me-1"></i>Không thể phân công</span>
+                        <form th:if="${o.status.name() == 'CONFIRMED' or o.redeliverable}"
                               th:action="@{/manager/orders/{id}/assign(id=${o.id})}" method="post" class="d-flex gap-1">
                             <select name="shipperId" class="form-select form-select-sm" required>
                                 <option value="">-- Chọn Shipper --</option>

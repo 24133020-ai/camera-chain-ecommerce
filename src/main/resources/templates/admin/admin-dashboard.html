@@ -141,6 +141,11 @@
                                 <td><span class="badge bg-secondary" th:text="${t.status}">SUCCESS</span></td>
                                 <td class="text-break" th:text="${t.note ?: '—'}"></td>
                                 <td>
+                                    <div th:if="${t.status == 'PENDING' && t.type == 'REFUND'}">
+                                        <form th:action="@{/admin/transactions/{id}/refund(id=${t.id})}" method="post">
+                                            <button class="btn btn-sm btn-success text-nowrap" type="submit">Xác nhận đã hoàn tiền</button>
+                                        </form>
+                                    </div>
                                     <div th:if="${t.status == 'PENDING' && t.type == 'WITHDRAW'}" class="d-flex flex-wrap gap-1">
                                         <form th:action="@{/admin/transactions/{id}/approve(id=${t.id})}" method="post">
                                             <button class="btn btn-sm btn-success" type="submit">Duyệt</button>

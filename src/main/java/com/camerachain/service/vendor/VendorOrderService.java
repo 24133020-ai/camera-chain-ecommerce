@@ -78,6 +78,7 @@ public class VendorOrderService {
     @Transactional
     public void assign(Long userId, Long storeId, Long orderId, Long shipperId) {
         Order order = checkLockedOrder(userId, storeId, orderId);
+        if (order.getStatus() == OrderStatus.RETURN_REFUND) checkout.redeliver(orderId);
         shippers.assign(order, shipperId, null);
     }
 

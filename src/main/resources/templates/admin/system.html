@@ -19,9 +19,12 @@
                         <button class="btn btn-accent btn-sm" type="submit">Thêm hoa hồng</button>
                     </form>
                     <ul class="list-group list-group-flush small">
-                        <li class="list-group-item d-flex justify-content-between" th:each="c : ${commissions}">
+                        <li class="list-group-item d-flex justify-content-between align-items-center gap-1 flex-wrap" th:each="c : ${commissions}">
                             <span th:text="${c.name}"></span>
-                            <strong th:text="${c.ratePercent} + '%'"></strong>
+                            <form th:action="@{/admin/commissions/{id}/rate(id=${c.id})}" method="post" class="d-flex gap-1">
+                                <input type="number" step="0.1" min="0" max="100" name="ratePercent" class="form-control form-control-sm" style="width:80px" th:value="${c.ratePercent}" required aria-label="Tỷ lệ hoa hồng">
+                                <button class="btn btn-sm btn-outline-secondary" type="submit">Sửa %</button>
+                            </form>
                         </li>
                     </ul>
                 </div>
@@ -41,6 +44,7 @@
                         </select>
                         <input type="number" name="discountValue" class="form-control form-control-sm" placeholder="Giá trị giảm" required>
                         <input type="number" name="minOrder" class="form-control form-control-sm" placeholder="Đơn tối thiểu">
+                        <input type="number" name="maxDiscount" class="form-control form-control-sm" placeholder="Giảm tối đa (tùy chọn)">
                         <input type="number" name="quantity" class="form-control form-control-sm" placeholder="Số lượng (mặc định 100)" value="100" min="1">
                         <button class="btn btn-accent btn-sm" type="submit">Tạo Voucher</button>
                     </form>

@@ -92,7 +92,7 @@ public class ShipperServiceImpl implements ShipperService {
         if (newStatus == OrderStatus.SHIPPING && current != OrderStatus.PICKED_UP) {
             throw new BusinessException("Cần chuyển sang 'Đã lấy hàng' trước khi 'Đang giao'.");
         }
-        if (newStatus == OrderStatus.DELIVERED && current != OrderStatus.SHIPPING && current != OrderStatus.PICKED_UP) {
+        if (newStatus == OrderStatus.DELIVERED && current != OrderStatus.SHIPPING) {
             throw new BusinessException("Đơn hàng phải đang giao mới có thể xác nhận đã giao.");
         }
         if (newStatus == OrderStatus.RETURN_REFUND && current != OrderStatus.PICKED_UP && current != OrderStatus.SHIPPING) {
@@ -127,7 +127,8 @@ public class ShipperServiceImpl implements ShipperService {
                 .toList();
         long total = list.size();
         long delivered = list.stream().filter(sa -> sa.getOrder().getStatus() == OrderStatus.DELIVERED).count();
-        long failed = list.stream().filter(sa -> sa.getOrder().getStatus() == OrderStatus.RETURN_REFUND).count();
+        long failed = list.stream().filter(sa -> sa.getOrder().getStatus() == OrderStatus.RETURN_REFUND
+                && sa.getOrder().isDeliveryFailed()).count();
         BigDecimal totalCod = list.stream()
                 .map(ShipperAssignment::getCodCollected)
                 .filter(v -> v != null)

@@ -24,7 +24,6 @@ public class ManagerController {
     public String panel(@RequestParam(required = false) OrderStatus orderStatus,
                         @RequestParam(required = false) Long storeId,
                         @AuthenticationPrincipal AppUserDetails me, Model model) {
-        model.addAttribute("stats", adminService.getDashboardStats("month", null, null));
         model.addAttribute("orders", adminService.listOrdersForManager(me.getId(), orderStatus, storeId));
         model.addAttribute("stores", adminService.listStoresForManager(me.getId()));
         model.addAttribute("selectedStoreId", storeId);
